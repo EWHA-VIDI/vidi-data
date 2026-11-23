@@ -1,0 +1,49 @@
+"""문장 구조 비교 (멘토링 피드백: 의미 유사도만으로는 같은 틀을 못 잡는다).
+
+댓글의 제품명·고민·효과 표현을 자리표시자로 바꾸고(P, C, E), 남은 '틀'을 글자 n-그램으로 비교한다.
+    "저도 여드름 때문에 고생했는데 A앰플 쓰고 좋아졌어요" → "저도C때문에고생했는데P쓰고E어요"
+"""
+
+from __future__ import annotations
+
+import re
+
+from .products import Match, normalize
+
+# 고민 표현 (02 문서 고민 표시 + 일반 피부 고민)
+CONCERN_WORDS = [
+    "화농성여드름", "좁쌀여드름", "여드름", "트러블", "뾰루지", "좁쌀", "비립종", "홍조", "속건조", "건조",
+    "모공", "피지", "각질", "민감", "뒤집어", "흉터", "자국", "기미", "잡티", "오돌토돌",
+]
+# 효과 표현 (개선을 말하는 어간)
+EFFECT_WORDS = [
+    "좋아졌", "좋아짐", "나아졌", "나아짐", "가라앉", "진정됐", "진정되", "줄었", "줄더", "줄어들",
+    "사라졌", "없어졌", "편해졌", "편해짐", "편안해졌", "달라졌", "달라지", "개선", "효과봤", "효과를봤",
+]
+_CONCERN = re.compile("|".join(sorted(map(re.escape, CONCERN_WORDS), key=len, reverse=True)))
+_EFFECT = re.compile("|".join(sorted(map(re.escape, EFFECT_WORDS), key=len, reverse=True)))
+_EMOJI = re.compile(r"[^\w%+가-힣]")
+
+
+def mask(text: str, matches: list[Match]) -> str:
+    """정규화한 문장에서 제품 → P, 고민 → C, 효과 → E."""
+    norm = normalize(text)
+    out, last = [], 0
+    for m in matches:
+        out.append(norm[last:m.start])
+        out.append("P")
+        last = m.end
+    out.append(norm[last:])
+    s = "".join(out)
+    s = _CONCERN.sub("C", s)
+    s = _EFFECT.sub("E", s)
+    return _EMOJI.sub("", s)
+
+
+def has_structure(masked: str) -> bool:
+    """'고민 → 제품 → 개선' 순서가 있는지 (03 문서 S1)."""
+    c = masked.find("C")
+    if c == -1:
+        return False
+    p = masked.find("P", c + 1)
+    return p != -1 and masked.find("E", p + 1) != -1

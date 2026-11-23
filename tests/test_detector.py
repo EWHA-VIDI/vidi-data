@@ -1,0 +1,80 @@
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+import pandas as pd
+import pytest
+
+from src.detector import ProductMatcher, detect
+from src.detector.products import normalize
+from src.detector.text import has_structure, mask
+from src.evaluation import evaluate
+from src.synthetic import Config, generate, load_products
+
+FIXTURE = Path(__file__).parent / "fixtures" / "product_dict_small.json"
+
+
+@pytest.fixture(scope="module")
+def matcher():
+    return ProductMatcher(FIXTURE)
+
+
+def test_정규화():
+    assert normalize("어성초 77 수딩-토너") == "어성초77수딩토너"
+    assert normalize("10% + 징크") == "10%+징크"
+
+
+def test_제품_찾기와_브랜드_조건(matcher):
+    pid, info = next(iter(matcher.products.items()))
+    assert matcher.primary(matcher.find(f"요즘 {info.name} 쓰는데 좋아요")) == pid
+    assert matcher.find("아무 제품도 없는 댓글") == []
+    # needs_brand 표기는 브랜드가 같이 있어야 인정
+    nb = [pt for pt in matcher.patterns if pt.needs_brand]
+    if nb:
+        pt = nb[0]
+        brand = matcher.products[pt.product_id].brand
+        assert matcher.find(pt.text) == [] or matcher.primary(matcher.find(pt.text)) != pt.product_id
+        assert matcher.primary(matcher.find(f"{brand} {pt.text}")) == pt.product_id
+
+
+def test_틀_가리기와_구조(matcher):
+    info = next(iter(matcher.products.values()))
+    text = f"저도 여드름 때문에 고생했는데 {info.name} 쓰고 좋아졌어요"
+    m = mask(text, matcher.find(text))
+    assert "P" in m and "C" in m and "E" in m and has_structure(m)
+    assert not has_structure(mask(f"{info.name} 가격이 아쉬워요", matcher.find(f"{info.name} 가격이 아쉬워요")))
+
+
+@pytest.fixture(scope="module")
+def run_small(matcher):
+    products = load_products(FIXTURE)
+    data = generate(products, Config(seed=3, n_videos=20, n_organic_accounts=1500, n_campaigns=6, balanced=True))
+    return data, detect(data.videos, data.comments, matcher)
+
+
+def test_탐지_결과_형식(run_small):
+    _, res = run_small
+    assert len(res) > 0
+    for col in ("cluster_id", "suspicion_score", "account_score", "text_score", "time_score",
+                "account_met", "text_met", "time_met", "account_evidence", "text_evidence", "time_evidence"):
+        assert col in res.columns
+    assert res["suspicion_score"].is_monotonic_decreasing
+    assert res["suspicion_score"].between(0, 1).all()
+
+
+def test_쉬운_군집은_상위에서_찾는다(run_small):
+    data, res = run_small
+    m = evaluate(res, data.clusters, data.decoys)
+    assert m["recall_easy"] >= 0.5
+    assert m["average_precision"] > 0.5
+
+
+def test_평가_기준():
+    clusters = [dict(comment_ids=["a", "b", "c", "d"], difficulty="easy")]
+    decoys = [dict(comment_ids=["x", "y", "z"])]
+    res = pd.DataFrame([
+        dict(rank=1, comment_ids=["x", "y", "z", "q"]),  # 함정
+        dict(rank=2, comment_ids=["a", "b", "c", "n"]),  # 순도 75%, 포함률 75% → 찾음
+    ])
+    m = evaluate(res, clusters, decoys, k=2)
+    assert m["recall_easy"] == 1.0 and m["decoys_in_top_k"] == 1
+    assert m["precision_at_k"] == 0.5 and m["average_precision"] == 0.5

@@ -1,0 +1,89 @@
+"""댓글에서 제품 찾기 (02 문서 3장 규칙의 단순 구현).
+
+- 정규화: 공백·하이픈·가운뎃점을 지우고 영문은 소문자. %, + 는 남긴다
+- 매칭 대상: 제품명 + aliases. active·unknown·discontinued는 매칭, retired는 제외
+- 가장 긴 일치: 겹치면 가장 긴 표기를 쓴다
+- needs_brand 표기(제품명 포함)는 같은 댓글에 그 브랜드명·브랜드 별칭이 있을 때만 인정
+"""
+
+from __future__ import annotations
+
+import json
+import re
+from dataclasses import dataclass
+from pathlib import Path
+
+_DROP = re.compile(r"[\s\-·•ㆍ_.,!?~'\"()\[\]]+")
+
+
+def normalize(text: str) -> str:
+    return _DROP.sub("", str(text)).lower()
+
+
+@dataclass(frozen=True)
+class Pattern:
+    text: str  # 정규화된 표기
+    product_id: str
+    needs_brand: bool
+
+
+@dataclass(frozen=True)
+class ProductInfo:
+    product_id: str
+    name: str
+    brand: str
+    tier: str
+    category: str
+
+
+@dataclass(frozen=True)
+class Match:
+    product_id: str
+    start: int  # 정규화 문자열 기준
+    end: int
+
+
+class ProductMatcher:
+    def __init__(self, path: str | Path):
+        raw = json.loads(Path(path).read_text(encoding="utf-8"))
+        self.products: dict[str, ProductInfo] = {}
+        self.brands: dict[str, list[str]] = {}
+        patterns = []
+        for p in raw:
+            if p.get("status") == "retired":
+                continue
+            pid = p["product_id"]
+            self.products[pid] = ProductInfo(pid, p["product_name"], p["brand"], p.get("awareness_tier") or "중간",
+                                             p.get("category") or "etc")
+            self.brands[pid] = [normalize(b) for b in [p["brand"], *[a["text"] for a in p.get("brand_aliases") or []]] if b]
+            patterns.append(Pattern(normalize(p["product_name"]), pid, bool(p.get("name_needs_brand"))))
+            for a in p.get("aliases") or []:
+                patterns.append(Pattern(normalize(a["text"]), pid, bool(a.get("needs_brand"))))
+        # 긴 표기부터 확인해야 가장 긴 일치가 먼저 잡힌다
+        self.patterns = sorted({pt for pt in patterns if len(pt.text) >= 2}, key=lambda pt: -len(pt.text))
+
+    def find(self, text: str) -> list[Match]:
+        norm = normalize(text)
+        taken = [False] * len(norm)
+        found: list[Match] = []
+        for pt in self.patterns:
+            start = norm.find(pt.text)
+            while start != -1:
+                end = start + len(pt.text)
+                if not any(taken[start:end]):
+                    if not pt.needs_brand or any(b and b in norm for b in self.brands[pt.product_id]):
+                        found.append(Match(pt.product_id, start, end))
+                        for i in range(start, end):
+                            taken[i] = True
+                start = norm.find(pt.text, start + 1)
+        return sorted(found, key=lambda m: m.start)
+
+    def primary(self, matches: list[Match]) -> str | None:
+        """댓글 하나의 대표 제품: 가장 많이 나온 제품, 같으면 먼저 나온 제품."""
+        if not matches:
+            return None
+        counts: dict[str, int] = {}
+        for m in matches:
+            counts[m.product_id] = counts.get(m.product_id, 0) + 1
+        best = max(counts.values())
+        return next(m.product_id for m in matches if counts[m.product_id] == best)

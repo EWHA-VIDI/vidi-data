@@ -29,6 +29,7 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--campaigns", type=int, default=12)
     ap.add_argument("--decoys", type=int, default=4)
     ap.add_argument("--csv", action="store_true", help="검수용 CSV도 함께 저장")
+    ap.add_argument("--balanced", action="store_true", help="난이도 easy/medium/hard를 같은 수로 (평가용)")
     ap.add_argument("--key-version", default="v1", help="DATA_PSEUDONYM_KEY를 쓸 때 manifest에 남길 키 버전")
     ap.add_argument("--inject-dir", help="videos/channels/comments.parquet이 있는 폴더. 주면 군집만 심는다.")
     args = ap.parse_args(argv)
@@ -43,6 +44,7 @@ def main(argv: list[str] | None = None) -> None:
         pseudonym_key=key,
         pseudonym_key_version=args.key_version if key else "synthetic",
         write_csv=args.csv,
+        balanced=args.balanced,
     )
     products = load_products(args.products)
 

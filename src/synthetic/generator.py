@@ -89,6 +89,11 @@ class Config:
     n_organic_accounts: int = 3000
     organic_comments_per_video: tuple[int, int] = (80, 300)
     mention_ratio: float = 0.35  # 일반 댓글 중 제품을 언급하는 비율
+    genuine_review_ratio: float = 0.25  # 제품 언급 일반 댓글 중 자연스러운 후기 비율 (오탐 배경)
+    # 진짜 팬 계정: 좋아하는 제품 하나를 여러 영상에서 계속 언급하는 일반 계정 (계정 신호의 오탐 배경)
+    loyal_ratio: float = 0.03  # 일반 계정 중 팬 계정 비율
+    loyal_pick: float = 0.12  # 일반 댓글 작성자가 팬 계정일 확률
+    loyal_favorite: float = 0.7  # 팬 계정이 제품을 언급할 때 좋아하는 제품일 확률
     organic_reply_ratio: float = 0.15
     organic_fresh_ratio: float = 0.1  # 일반 계정 중 최근(3~60일) 생성 계정 비율
     edited_ratio: float = 0.03  # 수정된 댓글 비율 (updated_at)
@@ -97,6 +102,7 @@ class Config:
     # 심을 군집
     n_campaigns: int = 12
     difficulty_mix: dict[str, float] = field(default_factory=lambda: {"easy": 0.4, "medium": 0.4, "hard": 0.2})
+    balanced: bool = False  # True면 difficulty_mix 대신 easy/medium/hard를 같은 수로 나눔 (평가용)
     planted_tiers: tuple[str, ...] = ("중간", "저언급")
     # 저장 옵션
     pseudonym_key: str | None = None  # 없으면 SYNTHETIC_KEY
@@ -211,12 +217,24 @@ class _Builder:
             self.add_channel(self.organic_created_at(cfg.start), self.commenter_subscribers())
             for _ in range(cfg.n_organic_accounts)
         ]
+        n_loyal = int(len(accounts) * cfg.loyal_ratio)
+        loyal = {a: self.pick_product(self.products) for a in rng.sample(accounts, n_loyal)} if n_loyal else {}
+        loyal_ids = list(loyal)
         for v in videos:
             lo, hi = cfg.organic_comments_per_video
             for _ in range(int(nrng.integers(lo, hi))):
-                product = self.pick_product(self.products) if rng.random() < cfg.mention_ratio else None
+                author = rng.choice(loyal_ids) if loyal_ids and rng.random() < cfg.loyal_pick else rng.choice(accounts)
+                fan = author in loyal
+                if fan and rng.random() < cfg.mention_ratio * 2:
+                    product = loyal[author] if rng.random() < cfg.loyal_favorite else self.pick_product(self.products)
+                else:
+                    product = self.pick_product(self.products) if rng.random() < cfg.mention_ratio else None
                 at = v["published_at"] + timedelta(hours=float(nrng.exponential(48)))
-                cid = self.add_comment(v["video_id"], rng.choice(accounts), T.organic_text(rng, product), at, nrng.poisson(2))
+                if product is not None and (fan or rng.random() < cfg.genuine_review_ratio):
+                    body = T.genuine_review(rng, product)
+                else:
+                    body = T.organic_text(rng, product)
+                cid = self.add_comment(v["video_id"], author, body, at, nrng.poisson(2))
                 if rng.random() < cfg.organic_reply_ratio:
                     for _ in range(rng.randint(1, 2)):
                         self.add_comment(
@@ -227,18 +245,41 @@ class _Builder:
         return videos
 
     def _decoys(self, videos: list[dict], accounts: list[str]) -> None:
-        """유명 제품 칭찬 댓글 묶음. 문장은 비슷하지만 오래된 계정이 시간 차를 두고 단다."""
-        famous = [p for p in self.products if p.tier == "유명"]
-        if not famous:
-            return
+        """오탐 함정: 신호 하나만 바이럴처럼 보이는 자연 댓글 묶음 (종류를 돌아가며 만든다).
+
+        - text: 유명 제품 칭찬. 문장은 비슷하지만 서로 다른 오래된 계정이 시간 차를 두고 단다.
+        - account: 단골 팬 몇 명이 여러 영상에 같은 제품 칭찬을 반복한다. 시간은 느슨하다.
+        - time: 새 영상 하나에 업로드 직후 여러 계정이 몰린다. 계정은 한 번씩만 나온다.
+        """
+        famous = [p for p in self.products if p.tier == "유명"] or self.products
+        pool = [p for p in self.products if p.tier in self.cfg.planted_tiers] or self.products
+        rng, nrng = self.rng, self.nrng
+        kinds = ("text", "account", "time")
         for i in range(self.cfg.n_decoys):
-            product = self.rng.choice(famous)
+            kind = kinds[i % 3]
             ids = []
-            for v in self.rng.sample(videos, k=min(len(videos), self.rng.randint(4, 10))):
-                for _ in range(self.rng.randint(1, 3)):
-                    at = v["published_at"] + timedelta(hours=float(self.nrng.exponential(72)))
-                    ids.append(self.add_comment(v["video_id"], self.rng.choice(accounts), T.praise_text(self.rng, product), at, self.nrng.poisson(3)))
-            self.decoys.append(dict(decoy_id=f"D{i + 1:02d}", product_id=product.product_id, product=product.name, comment_ids=ids))
+            templates = rng.sample(T.EFFECT_PRAISE, k=min(3, len(T.EFFECT_PRAISE)))
+            if kind == "text":
+                product = rng.choice(famous)
+                for v in rng.sample(videos, k=min(len(videos), rng.randint(4, 10))):
+                    for _ in range(rng.randint(1, 3)):
+                        at = v["published_at"] + timedelta(hours=float(nrng.exponential(72)))
+                        ids.append(self.add_comment(v["video_id"], rng.choice(accounts), T.decoy_text(rng, product, templates), at, nrng.poisson(3)))
+            elif kind == "account":
+                product = rng.choice(pool)
+                fans = rng.sample(accounts, k=rng.randint(4, 6))
+                targets = rng.sample(videos, k=min(len(videos), rng.randint(5, 9)))
+                for acc in fans:
+                    for v in rng.sample(targets, k=min(len(targets), rng.randint(2, 4))):
+                        at = v["published_at"] + timedelta(hours=float(nrng.exponential(96)))
+                        ids.append(self.add_comment(v["video_id"], acc, T.decoy_text(rng, product, templates), at, nrng.poisson(2)))
+            else:
+                product = rng.choice(pool)
+                for v in rng.sample(videos, k=min(len(videos), rng.randint(1, 2))):
+                    for acc in rng.sample(accounts, k=rng.randint(6, 10)):
+                        at = v["published_at"] + timedelta(minutes=rng.uniform(1, 50))
+                        ids.append(self.add_comment(v["video_id"], acc, T.decoy_text(rng, product, templates), at, nrng.poisson(3)))
+            self.decoys.append(dict(decoy_id=f"D{i + 1:02d}", kind=kind, product_id=product.product_id, product=product.name, comment_ids=ids))
 
     # -- 군집 심기 ---------------------------------------------------------
     def plant(self, videos: list[dict]) -> None:
@@ -250,7 +291,7 @@ class _Builder:
         probs = np.array(probs, dtype=float) / sum(probs)
         offset = len(self.clusters)
         for i in range(cfg.n_campaigns):
-            level = str(nrng.choice(levels, p=probs))
+            level = ("easy", "medium", "hard")[i % 3] if cfg.balanced else str(nrng.choice(levels, p=probs))
             d = DIFFICULTY[level]
             product = rng.choice(pool)
             targets = sorted(
