@@ -118,7 +118,7 @@ def charts(df: pd.DataFrame, out_dir) -> list[str]:
 
     # 3) 신호 하나만 쓸 때 걸리는 함정 (상위 K 안 오탐 함정 수, 종류별)
     sets = ["full", "account only", "text only", "time only"]
-    kinds = [("decoys_account_in_top_k", "단골 팬 (계정만 비슷)", "#9AA7E8"),
+    kinds = [("decoys_account_in_top_k", "충성 고객 (계정만 비슷)", "#9AA7E8"),
              ("decoys_text_in_top_k", "유명 제품 칭찬 (문장만 비슷)", "#C9CCD6"),
              ("decoys_time_in_top_k", "업로드 직후 몰림 (시간만 비슷)", "#E8A79A")]
     means = g[[k for k, _, _ in kinds]].mean().reindex(sets)

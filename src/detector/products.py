@@ -78,6 +78,29 @@ class ProductMatcher:
                 start = norm.find(pt.text, start + 1)
         return sorted(found, key=lambda m: m.start)
 
+    def redact(self, text: str, product: str = "[제품]", brand: str = "[브랜드]") -> str:
+        """발표·공개용: 원문에서 찾은 제품명과 그 제품의 브랜드명을 가린다 (띄어쓰기 등 원문 모양은 유지)."""
+        text = str(text)
+        keep = [i for i, ch in enumerate(text) if not _DROP.fullmatch(ch)]  # 정규화 문자 → 원문 위치
+        norm = normalize(text)
+        if len(norm) != len(keep):  # 소문자 변환으로 길이가 바뀌는 드문 경우는 그대로 둔다
+            return text
+        spans = []
+        found = self.find(text)
+        for m in found:
+            spans.append((keep[m.start], keep[m.end - 1] + 1, product))
+        for pid in {m.product_id for m in found}:
+            for b in sorted(set(self.brands.get(pid, [])), key=len, reverse=True):
+                start = norm.find(b)
+                while b and start != -1:
+                    a, z = keep[start], keep[start + len(b) - 1] + 1
+                    if not any(a < e and z > s0 for s0, e, _ in spans):
+                        spans.append((a, z, brand))
+                    start = norm.find(b, start + 1)
+        for a, z, lab in sorted(spans, reverse=True):
+            text = text[:a] + lab + text[z:]
+        return text
+
     def primary(self, matches: list[Match]) -> str | None:
         """댓글 하나의 대표 제품: 가장 많이 나온 제품, 같으면 먼저 나온 제품."""
         if not matches:

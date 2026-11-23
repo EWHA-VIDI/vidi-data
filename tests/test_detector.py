@@ -78,3 +78,28 @@ def test_평가_기준():
     m = evaluate(res, clusters, decoys, k=2)
     assert m["recall_easy"] == 1.0 and m["decoys_in_top_k"] == 1
     assert m["precision_at_k"] == 0.5 and m["average_precision"] == 0.5
+
+
+def test_제품명_가리기(matcher):
+    pid, info = next(iter(matcher.products.items()))
+    out = matcher.redact(f"{info.brand} {info.name} 좋아요")
+    assert "[제품]" in out and info.name not in out and out.endswith("좋아요")
+
+
+def test_조사관용_내보내기(run_small, matcher, tmp_path):
+    import json
+
+    from src.export import export, render
+
+    data, res = run_small
+    info = export(res, data.videos, data.comments, matcher, tmp_path, channels=data.channels, top=5)
+    assert info["n_clusters"] == min(5, len(res))
+    cand = pd.read_csv(tmp_path / "candidates.csv")
+    assert list(cand["rank"]) == sorted(cand["rank"])
+    card = json.loads((tmp_path / "clusters" / f"{res.iloc[0]['cluster_id']}.json").read_text(encoding="utf-8"))
+    assert {"graph", "timeline", "similar_pairs", "signals", "comments"} <= set(card)
+    assert len(card["comments"]) == card["summary"]["n_comments"]
+    assert all(e["source"].startswith("계정") for e in card["graph"]["edges"])
+    cm = pd.read_csv(tmp_path / "comments.csv")
+    assert cm["video_url"].str.startswith("https://www.youtube.com/watch?v=").all()
+    assert render(card, tmp_path / "p.png").endswith("p.png")
