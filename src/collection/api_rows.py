@@ -7,6 +7,8 @@ from .schema import utc
 
 
 class IdEncoder(Protocol):
+    key_version: str
+
     def channel_id(self, raw_id: str | None) -> str | None: ...
     def comment_id(self, raw_id: str | None) -> str | None: ...
 
