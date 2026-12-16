@@ -2,6 +2,7 @@ import hashlib
 import hmac
 import json
 from dataclasses import replace
+from datetime import timedelta
 from pathlib import Path
 
 import pandas as pd
@@ -161,3 +162,20 @@ def test_군집_계정이_구독자_수나_계정_나이만으로_드러나지_�
     ref = data.videos.published_at.min()
     age = (ref - pd.to_datetime(ch.loc[organic, "published_at"], utc=True)).dt.days
     assert (age < 60).any()
+
+
+def test_수집_시각보다_늦은_댓글은_없다(products, small_cfg):
+    # 수집 시각을 일부러 앞당겨 늦은 댓글이 생기게 한다
+    cfg = replace(small_cfg, collected_at=small_cfg.start + timedelta(days=small_cfg.upload_span_days))
+    d = generate(products, cfg)
+    cm = d.comments
+    assert (cm["published_at"] <= cm["collected_at"]).all()
+    assert (cm["updated_at"].dropna() <= cm["collected_at"].max()).all()
+    # 빠진 댓글은 정답에서도 빠지고, 답글의 부모는 모두 표에 있다
+    ids = set(cm["comment_id"])
+    for g in d.clusters + d.decoys:
+        assert set(g["comment_ids"]) <= ids
+    assert set(cm["parent_comment_id"].dropna()) <= ids
+    # 영상별 댓글 수도 남은 댓글 기준이다
+    counts = cm["video_id"].value_counts()
+    assert (d.videos.set_index("video_id")["comment_count"] == counts.reindex(d.videos["video_id"]).fillna(0).values).all()
