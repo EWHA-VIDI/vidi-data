@@ -294,6 +294,24 @@ class _Builder:
                 )
             )
 
+    def drop_after_collection(self) -> None:
+        """수집 시각보다 늦은 댓글은 실제로 수집될 수 없으므로 뺀다.
+
+        - 작성 시각이 수집 시각보다 늦은 댓글과 그 답글을 표와 정답(labels)에서 모두 뺀다.
+        - 수정 시각만 늦은 댓글은 수집 시점에 아직 수정 전이므로 updated_at을 비운다.
+        """
+        cut = self.collected_at
+        late = {c["comment_id"] for c in self.comments if c["published_at"] > cut}
+        late |= {c["comment_id"] for c in self.comments if c["parent_comment_id"] in late}
+        if late:
+            self.comments = [c for c in self.comments if c["comment_id"] not in late]
+            for group in (self.clusters, self.decoys):
+                for g in group:
+                    g["comment_ids"] = [i for i in g["comment_ids"] if i not in late]
+        for c in self.comments:
+            if c["updated_at"] is not None and c["updated_at"] > cut:
+                c["updated_at"] = None
+
     def result(self, videos: pd.DataFrame, channels: pd.DataFrame | None = None, comments: pd.DataFrame | None = None) -> SyntheticData:
         new_ch = pd.DataFrame(self.channels, columns=CHANNEL_COLS)
         new_cm = pd.DataFrame(self.comments, columns=COMMENT_COLS)
@@ -326,6 +344,7 @@ def generate(products: list[Product], cfg: Config | None = None) -> SyntheticDat
     b = _Builder(cfg, products)
     videos = b.background()
     b.plant(videos)
+    b.drop_after_collection()
     vdf = pd.DataFrame(videos)
     vdf["comment_count"] = vdf["video_id"].map(pd.Series([c["video_id"] for c in b.comments]).value_counts()).fillna(0).astype(int)
     vdf["collected_at"] = b.collected_at
@@ -360,6 +379,7 @@ def inject(
     if b.collected_at is None:
         b.collected_at = vids["published_at"].max().to_pydatetime() + timedelta(days=14)
     b.plant(vids.to_dict("records"))
+    b.drop_after_collection()
     return b.result(videos, channels, comments)
 
 
