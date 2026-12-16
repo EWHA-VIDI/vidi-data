@@ -47,7 +47,7 @@ s3://${VIDI_DATA_BUCKET}/runs/<run_id>/merged/schema_v1/<파일 이름>
 ## 재시도·재수집·병합
 
 - 완료된 run 폴더는 덮어쓰지 않는다. 재수집은 새 run에 저장한다.
-- 같은 실행의 실패 재시도는 아직 완료 manifest가 없는 샤드에서 수행한다. 모든 페이지의 댓글을 합치고 comment_id 중복을 제거한 뒤 최종 파일을 저장한다.
+- 같은 실행 안의 중단·재개 절차는 VIDI-45 [collector.md](collector.md)를 따른다.
 - `.partial` 같은 임시 경로에서 파일을 완성하고 검사 후 최종 디렉터리에 옮긴다. manifest의 `collection_status`로 complete/partial을 구분한다.
 - 영상은 video_id, 채널은 channel_id, 댓글은 comment_id로 중복을 제거한다. 같은 키는 collected_at이 최신인 행 전체를 선택한다.
 - 같은 영상이 두 샤드에 있으면 늦게 수집한 샤드를 채택하고 선택한 샤드와 제외한 샤드를 병합 기록에 남긴다. 이미 정한 수집 범위를 중복으로 넓히지 않는다.
