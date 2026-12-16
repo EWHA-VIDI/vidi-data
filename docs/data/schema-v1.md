@@ -9,7 +9,7 @@
 | 공식 파일 | videos.parquet / channels.parquet / comments.parquet, zstd |
 | ID·본문 | UTF-8 string |
 | 개수 | int64, 실제 0과 null을 구분 |
-| 시간 | timestamp[us, UTC], JSON·CSV는 UTC ISO 8601 `2026-11-18T03:00:00Z` |
+| 시간 | timestamp[us, UTC], JSON은 UTC ISO 8601 `2026-11-18T03:00:00Z` |
 | null | 아래 nullable=예인 컬럼만 허용 |
 | 수집 시각 | 각 행의 collected_at, API 응답을 받은 시각 |
 | 샤드·실행 | 행에 반복하지 않고 파일 경로와 manifest에 저장 |
@@ -76,7 +76,7 @@ comment_count는 수집한 comments 행 수와 같다고 가정하지 않는다.
 
 ## ID와 날짜 검증
 
-VIDI-44의 `ch_`/`cm_` + HMAC-SHA256 소문자 hex 64자 규칙을 쓴다. 키 버전이 같아야 병합하며 HMAC 키를 manifest에 넣지 않는다. 내부 가명 ID를 화면·외부 CSV에 노출하지 않는다.
+VIDI-44의 `ch_`/`cm_` + HMAC-SHA256 소문자 hex 64자 규칙을 쓴다. 키 버전이 같아야 병합하며 HMAC 키를 manifest에 넣지 않는다. 내부 가명 ID를 화면에 노출하지 않는다.
 
 시간대 없는 datetime을 거부하고 명시적인 offset은 UTC로 변환한다. 다음 조건을 검사한다.
 
