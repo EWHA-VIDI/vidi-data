@@ -48,8 +48,6 @@ comment_count는 수집한 comments 행 수와 같다고 가정하지 않는다.
 
 - hiddenSubscriberCount=true이거나 공개 여부를 확인하지 못하면 구독자 수는 null이다. 공개된 0명만 0으로 쓴다.
 - API가 삭제·조회 불가 채널을 반환하지 않으면 ID만 있는 채널 행을 만들고 메타데이터는 null로 둔다. 생성일을 댓글 시각으로 추정하지 않는다.
-- 작성자 원본 ID 자체가 없으면 comments.author_channel_id=null이고 가짜 채널 행을 만들지 않는다.
-- 표시명, 핸들, 프로필 이미지, 채널 URL은 저장하지 않는다.
 - 생성일이 없으면 신규 계정 신호는 확인 불가이다. 생성일은 실제 활동 시작일과 같다고 가정하지 않으며 A3는 보조 메모에만 쓴다.
 
 ## comments — 댓글·답글 1개당 1행
@@ -70,13 +68,12 @@ comment_count는 수집한 comments 행 수와 같다고 가정하지 않는다.
 - 공개 조회에서 textOriginal에 의존하지 않는다. textDisplay를 이모지·공백·줄바꿈 그대로 저장하고 정규화는 후처리에서 한다.
 - 최상위 댓글의 parent_comment_id는 null, 답글은 최상위 댓글의 comment_id를 넣는다. is_reply는 중복 저장하지 않는다.
 - reply_count는 받은 답글 행 수로 덮어쓰지 않는다. 실제 전체 수를 모르면 null이다.
-- commentThreads의 포함 답글만으로 전체 수집을 완료했다고 판단하지 않는다. totalReplyCount보다 적으면 comments.list로 나머지 페이지를 받는다.
-- 댓글·답글·운영자 댓글을 수집 단계에서 후기 여부로 거르지 않는다. 운영자 여부는 author_channel_id == videos.channel_id로 후처리한다.
-- 광고 표시·이벤트·의약품·패치 언급도 수집은 한다. 분석 제외·제품 매칭은 최신 01·02·03 문서를 따른다.
+- 운영자 댓글 여부는 author_channel_id == videos.channel_id로 후처리에서 판단한다.
+- 분석 제외·제품 매칭은 최신 01·02·03 문서를 따른다.
 
 ## ID와 날짜 검증
 
-VIDI-44의 `ch_`/`cm_` + HMAC-SHA256 소문자 hex 64자 규칙을 쓴다. 키 버전이 같아야 병합하며 HMAC 키를 manifest에 넣지 않는다. 내부 가명 ID를 화면에 노출하지 않는다.
+ID는 VIDI-44 [pseudonymization.md](pseudonymization.md)의 `ch_`/`cm_` + HMAC-SHA256 소문자 hex 64자 형식인지 검사한다.
 
 시간대 없는 datetime을 거부하고 명시적인 offset은 UTC로 변환한다. 다음 조건을 검사한다.
 
@@ -101,23 +98,15 @@ row = mapper.comment(resource, total_reply_count=thread_total_reply_count)
 comments = table_from_rows("comments", [row])
 ```
 
-원본 ID로 channels.list를 조회하는 단계는 디스크 저장 전에 끝낸다. 채널 조회는 팀 결정대로 50개 단위로 나누되 이를 API 문서의 ID 개수 상한이라고 단정하지 않는다. 조회·변환이 끝난 원본 응답과 원본-ID 매핑은 파일·로그로 남기지 않는다.
-
 ## 병합 기준
 
-| 표 | 중복 키 | 선택 |
-| --- | --- | --- |
-| videos | video_id | collected_at이 최신인 행 전체 |
-| channels | channel_id | collected_at이 최신인 행 전체 |
-| comments | comment_id | collected_at이 최신인 행 전체 |
-
-같은 영상이 두 샤드에 있으면 더 늦게 수집한 쪽의 영상·댓글 묶음을 택하고 선택 내역을 남긴다. 이후 comment_id로 중복을 재확인한다. 서로 다른 수집 시점의 컬럼을 한 행으로 섞지 않는다. 동일 시각의 동일 ID에 다른 내용이 있으면 충돌로 기록하고 확인 후 병합한다. 분석용 같은 계정·같은 영상·같은 문장의 중복 계산은 원본 comment_id 중복 제거와 별도 단계다.
+중복 제거·샤드 병합 규칙은 VIDI-43 [storage.md](storage.md)를 따른다. 동일 시각의 동일 ID에 다른 내용이 있으면 충돌로 기록하고 확인 후 병합한다. 분석용 같은 계정·같은 영상·같은 문장의 중복 계산은 원본 comment_id 중복 제거와 별도 단계다.
 
 완전 수집은 부모 댓글이 같은 영상에 존재해야 한다. 부분 수집에서 부모가 없으면 오류를 숨기지 않고 partial과 missing_parent_count로 기록한다. 업로더·알려진 작성자 채널의 참조 행은 부분 수집에서도 필요하다.
 
 ## 저장과 manifest
 
-`write_collection()`은 스키마와 참조를 확인하고 임시 디렉터리에서 Parquet 3종과 manifest를 만든 뒤 최종 경로에 옮긴다. 완료 경로를 덮어쓰지 않는다. 저장·S3 경로 결정은 VIDI-43을 따른다.
+`write_collection()`은 스키마와 참조를 확인한 뒤 Parquet 3종과 manifest를 만든다. 임시 경로·덮어쓰기 금지·S3 경로는 VIDI-43 [storage.md](storage.md)를 따른다.
 
 | 필드 | 의미 |
 | --- | --- |

@@ -40,10 +40,9 @@ python -m src.collection \
 - comments.list: 포함 답글이 부족한 스레드의 모든 페이지, maxResults=100, textFormat=plainText
 - 빈 페이지·100개 미만 응답이어도 nextPageToken이 있으면 계속 조회; 반복 토큰은 오류
 - thread.id 대신 topLevelComment.id로 부모 연결; 댓글 ID 중복 제거
-- channels.list: 페이지 작성자들을 50개 단위로 조회하고 업로더도 같은 channels 표에 저장
-- 조회되지 않는 채널은 가명 ID만 남기고 생성일·통계는 null; 공개 구독자 0과 비공개 구분
-- 원본 ID는 채널 조회에만 메모리에서 사용하며 파일에는 HMAC ID만 저장
-- 출력: Parquet(zstd) 3종 + 수집 manifest, 백엔드 분석 완료 manifest는 생성하지 않음
+- channels.list: 페이지 작성자들을 팀 결정대로 50개 단위로 조회하고(API 상한이라고 단정하지 않음) 업로더도 같은 channels 표에 저장
+- 채널·댓글 ID 가명 처리는 VIDI-44 [pseudonymization.md](pseudonymization.md)를 따른다
+- 출력 형식과 manifest는 VIDI-43 [storage.md](storage.md)를 따른다
 
 ## 호출 예산·오류
 
@@ -59,7 +58,7 @@ python -m src.collection \
 - 재실행하면 완료 영상은 checksum·스키마·키 버전·기한을 확인하고 API를 재호출하지 않음
 - 수집 중이던 영상은 원본 ID나 페이지 토큰을 저장하지 않고 영상 처음부터 다시 조회
 - 같은 work에서 마스터·run·shard·키·키 버전이 바뀌면 중단; 같은 work의 동시 실행도 차단
-- 완료된 출력 폴더는 덮어쓰지 않음; partial 결과가 있으면 같은 work와 **새로운 out 경로**로 재개
+- partial 결과가 있으면 같은 work와 **새로운 out 경로**로 재개
 - 종료 코드 0은 complete, 2는 partial 저장, 1은 설정·입력·체크포인트 오류
 - 실행을 완전히 강제 종료해 partial 출력이 없어도 영상 체크포인트로 재개 가능
 
@@ -69,11 +68,11 @@ python -m src.collection \
 # --out data/collected/schema_v1/run_20261120T030000Z/shard_01_retry01
 ```
 
-최종 채택할 결과를 팀 마스터/병합 기록에 남긴다. 체크포인트도 API 데이터 복사본이므로 30일 내 갱신·삭제하며, 만료된 체크포인트는 재사용을 막는다. 갱신은 새 run/work에서 실제 API를 다시 조회한다. state.json에는 마스터 해시·키 버전·가명 키 확인값·안전한 오류 코드만 저장하며 키 자체·계정 원본 ID·표시명·응답 JSON은 저장하지 않는다.
+최종 채택할 결과를 팀 마스터/병합 기록에 남긴다. 체크포인트도 API 데이터 복사본이므로 30일 내 갱신·삭제하며, 만료된 체크포인트는 재사용을 막는다. state.json에는 마스터 해시·키 버전·가명 키 확인값·안전한 오류 코드만 저장하며 키 자체·계정 원본 ID·표시명·응답 JSON은 저장하지 않는다.
 
-## S3 공유
+## 저장·공유·보관
 
-업로드는 수집과 분리한다. 실제 비공개 버킷·IAM 설정 후 VIDI-43 경로로 공유하며 파일 3종과 checksum을 확인한 뒤 샤드 manifest.json을 마지막에 업로드한다. 수집기가 임의로 클라우드에 업로드하거나 공개 권한을 만들지 않는다. 원본·partial·체크포인트 모두 보관·삭제 대상에 포함한다.
+저장 형식, S3 경로와 업로드 순서, 30일 보관·삭제는 VIDI-43 [storage.md](storage.md)를 따른다.
 
 ## 검증
 
