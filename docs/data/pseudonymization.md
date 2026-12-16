@@ -40,7 +40,7 @@ parent_comment_id = 위 comment_id와 같은 공식, 부모가 없으면 null
 | --- | --- |
 | 공통 키 | `DATA_PSEUDONYM_KEY` 환경변수 |
 | 키 버전 | `DATA_PSEUDONYM_KEY_VERSION`, 기본 `v1` |
-| 보관 위치 | SSM Parameter Store SecureString의 `/vidi/data/pseudonym-key/v1` |
+| 보관 위치 | SSM Parameter Store SecureString의 `/vidi/data/pseudonym-key/<키 버전>` (예: `v1`) |
 | 읽기 권한 | 수집·병합 담당 팀원과 해당 실행 역할에만 최소 권한 부여 |
 | 전달 | 팀원이 권한 있는 AWS 세션에서 받아 실행 환경에만 주입 |
 | 기록 가능 값 | manifest의 pseudonym_key_version만 기록 |
