@@ -31,6 +31,9 @@ with open("resources/product_dict.json", encoding="utf-8") as f:
 | `discontinued` | 단종. 댓글에 계속 나오므로 남김 | 함 |
 | `retired` | 사전 범위에서 뺀 제품. ID 재사용을 막으려고 남김 | 안 함 |
 
-## 데이터 수집 규격
+## 데이터 수집 문서
 
 - [저장 형식·S3 공유 경로·재수집·보관 기한](docs/data/storage.md) (VIDI-43)
+- [채널·댓글 ID 가명 처리](docs/data/pseudonymization.md) (VIDI-44)
+- [공통 스키마 v1](docs/data/schema-v1.md) (VIDI-45)
+- [댓글 수집기 실행·호출 예산·중단 후 재개](docs/data/collector.md) (VIDI-45)
