@@ -60,15 +60,16 @@ class YouTubeRows:
         snippet = resource["snippet"]
         parent = snippet.get("parentId")
         author = snippet.get("authorChannelId") or {}
-        updated = snippet.get("updatedAt")
+        published = utc(snippet["publishedAt"])
+        updated = utc(snippet["updatedAt"]) if snippet.get("updatedAt") else None
         return {
             "comment_id": self.ids.comment_id(resource["id"]),
             "video_id": snippet["videoId"],
             "author_channel_id": self.ids.channel_id(author.get("value")),
             "parent_comment_id": self.ids.comment_id(parent),
             "text": snippet["textDisplay"],
-            "published_at": utc(snippet["publishedAt"]),
-            "updated_at": utc(updated) if updated else None,
+            "published_at": published,
+            "updated_at": updated if updated != published else None,
             "like_count": _count(snippet, "likeCount"),
             "reply_count": None if parent else total_reply_count,
             "collected_at": self.collected_at,

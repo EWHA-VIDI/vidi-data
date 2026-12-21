@@ -60,7 +60,7 @@ comment_count는 수집한 comments 행 수와 같다고 가정하지 않는다.
 | parent_comment_id | string | 예 | snippet.parentId의 공통 가명 댓글 ID |
 | text | string | 아니오 | textFormat=plainText로 요청한 snippet.textDisplay |
 | published_at | timestamp | 아니오 | snippet.publishedAt |
-| updated_at | timestamp | 예 | snippet.updatedAt, 없으면 null |
+| updated_at | timestamp | 예 | snippet.updatedAt이 없거나 작성 시각과 같으면 null |
 | like_count | int64 | 예 | snippet.likeCount |
 | reply_count | int64 | 예 | 최상위 댓글은 thread.snippet.totalReplyCount, 답글은 null |
 | collected_at | timestamp | 아니오 | 해당 댓글 응답을 받은 시각 |

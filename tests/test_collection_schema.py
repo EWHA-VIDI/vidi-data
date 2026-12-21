@@ -156,6 +156,29 @@ class CollectionSchemaTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 tables(value)
 
+    def test_only_real_edits_have_timestamps(self):
+        mapper = YouTubeRows(FixtureEncoder(), COLLECTED)
+        for stamp, expected in [
+            (None, None),
+            ("2026-11-18T12:05:00+09:00", None),
+            ("2026-11-18T03:06:00Z", utc("2026-11-18T03:06:00Z")),
+        ]:
+            snippet = {
+                "videoId": "video000001",
+                "textDisplay": "내용",
+                "publishedAt": "2026-11-18T03:05:00Z",
+                "updatedAt": stamp,
+            }
+            self.assertEqual(
+                mapper.comment({"id": "top", "snippet": snippet})["updated_at"],
+                expected,
+            )
+
+    def test_pre_publication_comment_is_valid(self):
+        value = rows()
+        value["videos"][0]["published_at"] = utc("2026-11-18T03:09:00Z")
+        tables(value)
+
     def test_future_and_backdated_edits_rejected(self):
         for change in [
             {"published_at": "2026-11-18T03:21:00Z"},

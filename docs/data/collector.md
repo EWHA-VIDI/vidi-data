@@ -8,7 +8,7 @@
 
 1. VIDI-44(#5)의 `src/collection/pseudonyms.py`와 VIDI-45(#6)의 스키마·본체 적용
 2. 팀 공통 DATA_PSEUDONYM_KEY(32바이트 이상)와 DATA_PSEUDONYM_KEY_VERSION 주입
-3. 본인 프로젝트의 YOUTUBE_API_KEY 주입; 키는 채팅·Git·노트북 출력에 쓰지 않음
+3. VIDI 단일 프로젝트의 YOUTUBE_API_KEY 주입; 키는 채팅·Git·노트북 출력에 쓰지 않음
 4. 동결된 마스터 JSON 배열 준비; 실제 API 실행·정책 승인 범위는 팀 결정 준수
 
 ```json
@@ -31,7 +31,7 @@ python -m src.collection \
   --run-id run_20261120T030000Z \
   --work data/checkpoints/run_20261120T030000Z/shard_01 \
   --out data/collected/schema_v1/run_20261120T030000Z/shard_01 \
-  --budget-file data/budgets/project_jiyeon.json
+  --budget-file data/budgets/project_vidi.json
 ```
 
 키는 위 명령에 직접 넣지 않고 권한 있는 환경에서 환경변수로 주입한다. 시드·예시 키로 실제 수집하지 않는다. 예산 파일 이름은 키가 아니라 프로젝트를 식별하며 같은 프로젝트를 쓰는 모든 프로세스가 같은 파일을 공유한다.
