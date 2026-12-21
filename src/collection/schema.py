@@ -155,8 +155,6 @@ def validate_tables(tables: Mapping[str, pa.Table], *, partial: bool = False) ->
         author = row["author_channel_id"]
         if author is not None and author not in channels:
             raise ValueError("comments: 작성자의 channels 행이 없습니다")
-        if row["published_at"] < videos[row["video_id"]]["published_at"]:
-            raise ValueError("comments: 댓글이 영상 게시 시각보다 이릅니다")
         parent_id = row["parent_comment_id"]
         if parent_id is None:
             continue

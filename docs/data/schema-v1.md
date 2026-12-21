@@ -79,7 +79,7 @@ ID는 VIDI-44 [pseudonymization.md](pseudonymization.md)의 `ch_`/`cm_` + HMAC-S
 
 - 게시 시각 ≤ collected_at
 - 댓글 게시 시각 ≤ updated_at ≤ collected_at (수정 시각이 있을 때)
-- 영상 게시 시각 ≤ 댓글 게시 시각
+- 예약 공개 등으로 영상 공개 전 댓글이 있을 수 있으므로 음수 시차를 허용한다
 - 부모 댓글 게시 시각 ≤ 답글 게시 시각
 
 ## API 응답과 연결
@@ -120,6 +120,8 @@ comments = table_from_rows("comments", [row])
 | expires_at | 가장 이른 수집 시각 + 30일, 빈 샤드는 실행 시작 + 30일 |
 | collection_status | complete 또는 partial |
 | failed_video_ids | 실패한 영상 ID 목록, 실패가 있으면 complete 불가 |
+| disabled_video_ids | 댓글 비활성화로 건너뛴 영상 ID 목록 |
+| quality.missing_reply_count | 전체 답글 수와 실제 수집 수의 부족분 합계 |
 | row_counts | videos / channels / comments의 실제 행 수 |
 | quality.missing_parent_count | 누락된 부모 댓글 참조 수 |
 | files | Parquet 파일별 SHA-256, 업로드 후 무결성 확인에 사용 |

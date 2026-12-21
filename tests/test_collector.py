@@ -201,7 +201,7 @@ class CollectorTests(unittest.TestCase):
             with self.assertRaises(CollectionChanged):
                 collect_shard(Fake(), IDs(), output=root / "new-master", **options)
 
-    def test_disabled_video_is_partial_and_no_raw_error_saved(self):
+    def test_disabled_video_is_skipped_and_no_raw_error_saved(self):
         class Disabled(Fake):
             def pages(self, *args, **kwargs):
                 raise APIError("commentsDisabled")
@@ -219,9 +219,10 @@ class CollectorTests(unittest.TestCase):
                 work=root / "work",
                 output=root / "out",
             )
-            self.assertFalse(result)
+            self.assertTrue(result)
             meta = json.loads((root / "out/manifest.json").read_text())
             self.assertEqual(meta["row_counts"]["comments"], 0)
+            self.assertEqual(meta["disabled_video_ids"], [VIDEO])
 
     def test_master_dedup_and_large_video_deferral(self):
         with tempfile.TemporaryDirectory() as root:
@@ -301,3 +302,93 @@ class BatchingTests(unittest.TestCase):
         sizes = [len(p["id"].split(",")) for e, p in api.calls if e == "channels"]
         self.assertEqual(sizes, [1, 50, 50, 1])
         self.assertEqual(result["comments"].num_rows, 101)
+
+
+class RemoteTests(unittest.TestCase):
+    def test_restore_and_publish(self):
+        from botocore.exceptions import ClientError
+
+        from src.collection.remote import RemoteShard
+
+        objects = {}
+
+        class Store:
+            def get_object(self, Bucket, Key):
+                if Key not in objects:
+                    raise ClientError({"Error": {"Code": "NoSuchKey"}}, "GetObject")
+                return {"Body": io.BytesIO(objects[Key])}
+
+            def put_object(self, Bucket, Key, Body, **kwargs):
+                if kwargs.get("IfNoneMatch") == "*" and Key in objects:
+                    raise AssertionError(Key)
+                objects[Key] = Body
+
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder)
+            master = path / "master.json"
+            master.write_text(
+                json.dumps([{"video_id": v, "shard": 1} for v in [VIDEO, OTHER]])
+            )
+            run = "run_20261120T030000Z"
+            remote = RemoteShard(Store(), "test", run, "shard_01", path / "budget")
+            remote.budget.write_text('{"date":"2026-11-19","used":10}')
+            api = Fake()
+
+            def execute(n):
+                api.calls.clear()
+                return collect_shard(
+                    api,
+                    IDs(),
+                    master=master,
+                    shard="shard_01",
+                    run_id=run,
+                    work=path / f"work{n}",
+                    output=path / f"out{n}",
+                    remote=remote,
+                )
+
+            api.fail.add(OTHER)
+            self.assertFalse(execute(1))
+            remote.budget.unlink()
+            self.assertFalse(execute(2))
+            self.assertEqual(json.loads(remote.budget.read_text())["used"], 10)
+            self.assertEqual([p["id"] for e, p in api.calls if e == "videos"], [OTHER])
+            del objects[f"{remote.control}/videos/{VIDEO}/manifest.json"]
+            api.fail.clear()
+            self.assertTrue(execute(3))
+            self.assertEqual(
+                [p["id"] for e, p in api.calls if e == "videos"], [VIDEO, OTHER]
+            )
+            self.assertEqual(list(objects)[-1], remote.raw + "/manifest.json")
+            with self.assertRaises(FileExistsError):
+                execute(4)
+
+    def test_invalid_video_and_missing_reply(self):
+        class Sparse(Fake):
+            def pages(self, endpoint, **params):
+                if params.get("videoId") == VIDEO:
+                    raise KeyError("private")
+                pages = super().pages(endpoint, **params)
+                yield next(pages)
+
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            master = root / "master.json"
+            master.write_text(
+                json.dumps([{"video_id": v, "shard": 1} for v in [VIDEO, OTHER]])
+            )
+            self.assertFalse(
+                collect_shard(
+                    Sparse(),
+                    IDs(),
+                    master=master,
+                    shard="shard_01",
+                    run_id="run_20261120T030000Z",
+                    work=root / "work",
+                    output=root / "out",
+                )
+            )
+            meta = json.loads((root / "out/manifest.json").read_text())
+            self.assertEqual(meta["failed_video_ids"], [VIDEO])
+            self.assertEqual(meta["quality"]["missing_reply_count"], 1)
+            self.assertEqual(meta["row_counts"]["comments"], 2)
