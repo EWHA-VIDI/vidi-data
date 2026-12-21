@@ -62,7 +62,7 @@ class Matching(unittest.TestCase):
         self.assertEqual(self.ids("가나다 라마"), {"가나다"})
         self.assertEqual(self.ids("가나"), {"가나"})
         self.matcher = Matcher(
-            [dict(p, aliases=[dict(text="물방울", needs_brand=True)])]
+            [dict(p, aliases=[{"text": "물방울", "needs_brand": True}])]
         )
         self.assertFalse(self.ids("물방울"))
         self.assertEqual(self.ids("Round Lab 물방울"), {"P0001"})
