@@ -23,6 +23,17 @@ EFFECT_WORDS = [
 _CONCERN = re.compile("|".join(sorted(map(re.escape, CONCERN_WORDS), key=len, reverse=True)))
 _EFFECT = re.compile("|".join(sorted(map(re.escape, EFFECT_WORDS), key=len, reverse=True)))
 _EMOJI = re.compile(r"[^\w%+가-힣]")
+# 효과 표현 바로 앞뒤의 부정 표현 ("하나도 안 좋아졌어요", "개선 안 됐어요"). 공백을 지운 문장 기준
+_NEG_BEFORE = re.compile(r"(안|못|전혀|하나도|별로)$")
+_NEG_AFTER = re.compile(r"^(안|못|은안|은못|이안|이없|은없|없|지않|지못|되지않|되지못)")
+
+
+def _effect(m: re.Match) -> str:
+    s = m.string
+    before, after = s[max(0, m.start() - 3):m.start()], s[m.end():m.end() + 4]
+    if _NEG_BEFORE.search(before) or _NEG_AFTER.match(after):
+        return m.group(0)  # 부정된 효과 표현은 E로 바꾸지 않는다
+    return "E"
 
 
 def mask(text: str, matches: list[Match]) -> str:
@@ -36,7 +47,7 @@ def mask(text: str, matches: list[Match]) -> str:
     out.append(norm[last:])
     s = "".join(out)
     s = _CONCERN.sub("C", s)
-    s = _EFFECT.sub("E", s)
+    s = _EFFECT.sub(_effect, s)
     return _EMOJI.sub("", s)
 
 

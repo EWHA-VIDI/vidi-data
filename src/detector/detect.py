@@ -79,7 +79,8 @@ def build_clusters(c: pd.DataFrame, p: Params) -> list[dict]:
     for pid, g in c[c["product_id"].notna()].groupby("product_id"):
         if len(g) < p.min_comments:
             continue
-        vec = TfidfVectorizer(analyzer="char", ngram_range=p.ngram_range)
+        # lowercase=False: 자리표시자 P/C/E(대문자)가 영문 표기의 p/c/e와 섞이지 않게 한다 (normalize에서 이미 소문자로 바꿈)
+        vec = TfidfVectorizer(analyzer="char", ngram_range=p.ngram_range, lowercase=False)
         X = vec.fit_transform(g["masked"])
         sim = (X @ X.T).toarray()
         np.fill_diagonal(sim, 0)
@@ -122,6 +123,8 @@ def text_signal(rows: pd.DataFrame, sim: np.ndarray, tier: str, p: Params) -> di
     structure = float(rows["structure"].mean())
     authors = rows["author_channel_id"].to_numpy()
     ii, jj = np.where(np.triu(sim >= p.near_dup_sim, 1))
+    other = authors[ii] != authors[jj]  # 한 계정이 비슷한 댓글을 여러 번 단 경우는 세지 않는다
+    ii, jj = ii[other], jj[other]
     dup_accounts = len(set(authors[ii]) | set(authors[jj]))
     s1 = structure >= p.structure_share and tier != "유명"
     s2 = dup_accounts >= p.near_dup_accounts
@@ -193,6 +196,7 @@ def detect(videos: pd.DataFrame, comments: pd.DataFrame, matcher: ProductMatcher
             promo_share=promo,
             comment_ids=rows["comment_id"].to_list(),
             account_ids=rows["author_channel_id"].unique().tolist(),
+            sim=k["sim"],  # comment_ids 순서의 틀 유사도 행렬. 근거 카드가 같은 값을 쓰도록 넘긴다
         )
         rec.update(account_signal(rows, c, pid, p))
         rec.update(text_signal(rows, k["sim"], info.tier, p))

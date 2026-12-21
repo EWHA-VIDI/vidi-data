@@ -44,6 +44,23 @@ def test_틀_가리기와_구조(matcher):
     assert not has_structure(mask(f"{info.name} 가격이 아쉬워요", matcher.find(f"{info.name} 가격이 아쉬워요")))
 
 
+@pytest.mark.parametrize("text", ["하나도 안 좋아졌어요", "전혀 개선 안 됐어요", "별로 달라진 게 없어요", "효과 못 봤고 좋아지지 않았어요"])
+def test_부정된_효과_표현은_E가_아니다(text):
+    assert "E" not in mask(text, [])
+
+
+def test_효과_표현은_E(matcher):
+    assert mask("트러블이 확 가라앉았어요", []).count("E") == 1
+    assert mask("모공이 많이 개선됐어요", []).count("E") == 1
+
+
+def test_자리표시자는_영문_소문자와_섞이지_않는다(matcher):
+    from sklearn.feature_extraction.text import TfidfVectorizer
+
+    vec = TfidfVectorizer(analyzer="char", ngram_range=(2, 4), lowercase=False).fit(["CPE", "cpe"])
+    assert "CP" in vec.vocabulary_ and "cp" in vec.vocabulary_
+
+
 @pytest.fixture(scope="module")
 def run_small(matcher):
     products = load_products(FIXTURE)
@@ -65,7 +82,24 @@ def test_쉬운_군집은_상위에서_찾는다(run_small):
     data, res = run_small
     m = evaluate(res, data.clusters, data.decoys)
     assert m["recall_easy"] >= 0.5
-    assert m["average_precision"] > 0.5
+    # AP는 놓친 군집(주로 hard)도 0으로 들어가므로 전체 탐지율을 넘을 수 없다
+    assert 0.4 <= m["average_precision"] <= m["recall_any"]
+
+
+def test_평가_AP는_놓친_군집과_조각을_반영한다():
+    clusters = [dict(comment_ids=["a", "b", "c", "d"], difficulty="easy"), dict(comment_ids=["e", "f", "g", "h"], difficulty="hard")]
+    res = pd.DataFrame([
+        dict(rank=1, comment_ids=["a", "b", "c"]),  # 첫 번째 군집 찾음
+        dict(rank=2, comment_ids=["a", "b", "d"]),  # 같은 군집의 조각: 한 번만 센다
+    ])
+    m = evaluate(res, clusters, [], k=2)
+    assert m["average_precision"] == 0.5  # 두 번째 군집을 놓쳤으므로 1이 아니다
+
+
+def test_빈_정답_군집은_평가에서_뺀다():
+    clusters = [dict(comment_ids=["a", "b", "c"], difficulty="easy"), dict(comment_ids=[], difficulty="hard")]
+    m = evaluate(pd.DataFrame([dict(rank=1, comment_ids=["a", "b", "c"])]), clusters, [])
+    assert m["n_planted"] == 1 and m["average_precision"] == 1.0
 
 
 def test_평가_기준():
@@ -94,12 +128,14 @@ def test_조사관용_내보내기(run_small, matcher, tmp_path):
     data, res = run_small
     info = export(res, data.videos, data.comments, matcher, tmp_path, channels=data.channels, top=5)
     assert info["n_clusters"] == min(5, len(res))
-    cand = pd.read_csv(tmp_path / "candidates.csv")
-    assert list(cand["rank"]) == sorted(cand["rank"])
+    cand = json.loads((tmp_path / "candidates.json").read_text(encoding="utf-8"))
+    assert [c["rank"] for c in cand] == sorted(c["rank"] for c in cand)
+    assert not list(tmp_path.glob("*.csv"))  # 댓글 원문 CSV는 만들지 않는다
     card = json.loads((tmp_path / "clusters" / f"{res.iloc[0]['cluster_id']}.json").read_text(encoding="utf-8"))
     assert {"graph", "timeline", "similar_pairs", "signals", "comments"} <= set(card)
     assert len(card["comments"]) == card["summary"]["n_comments"]
     assert all(e["source"].startswith("계정") for e in card["graph"]["edges"])
-    cm = pd.read_csv(tmp_path / "comments.csv")
-    assert cm["video_url"].str.startswith("https://www.youtube.com/watch?v=").all()
+    videos = [n for n in card["graph"]["nodes"] if n["type"] == "video"]
+    assert all(v["url"].startswith("https://www.youtube.com/watch?v=") for v in videos)
+    assert card["early_hours"] == 6
     assert render(card, tmp_path / "p.png").endswith("p.png")

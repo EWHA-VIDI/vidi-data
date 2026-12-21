@@ -3,8 +3,8 @@
     python -m src.detector --data data/synthetic/run01 --out data/detect/run01
 
 결과
-- clusters.csv: 군집별 신호 점수·충족 여부·근거 (점수 순, 분석용)
-- report/: 조사관 화면용 (candidates.csv·json, comments.csv, clusters/<id>.json, preview/<id>.png)
+- clusters.parquet: 군집별 신호 점수·충족 여부·근거 (점수 순, 분석용)
+- report/: 조사관 화면용 (candidates.json, clusters/<id>.json, preview/<id>.png)
 """
 
 from __future__ import annotations
@@ -39,12 +39,10 @@ def main(argv: list[str] | None = None) -> None:
         return
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
-    res.assign(comment_ids=res["comment_ids"].map("|".join), account_ids=res["account_ids"].map("|".join)).to_csv(
-        out / "clusters.csv", index=False, encoding="utf-8-sig"
-    )
+    res.drop(columns=["sim"]).to_parquet(out / "clusters.parquet", index=False)
     cols = ["cluster_id", "product", "awareness_tier", "n_comments", "n_accounts", "n_videos", "suspicion_score", "signals_met"]
     print(res[cols].head(15).to_string(index=False))
-    print(f"군집 {len(res)}개 -> {out / 'clusters.csv'}")
+    print(f"군집 {len(res)}개 -> {out / 'clusters.parquet'}")
 
     from src.export import export, render
 
