@@ -3,6 +3,8 @@
 import argparse
 import os
 import sys
+import tempfile
+from pathlib import Path
 
 from .collector import collect_shard
 from .youtube import APIError, Budget, YouTubeClient
@@ -23,6 +25,7 @@ def main():
         help="같은 Google 프로젝트에서 공유하는 예산 파일",
     )
     parser.add_argument("--daily-budget", type=int, default=8000)
+    parser.add_argument("--bucket", default=os.getenv("VIDI_DATA_BUCKET"))
     args = parser.parse_args()
     os.umask(0o077)
     try:
@@ -34,6 +37,9 @@ def main():
             os.environ.get("YOUTUBE_API_KEY"),
             Budget(args.budget_file, args.daily_budget),
         )
+        output = Path(args.out)
+        if output.exists():
+            output = Path(tempfile.mkdtemp(dir=output.parent)) / output.name
         complete = collect_shard(
             client,
             Pseudonymizer.from_environment(),
@@ -41,17 +47,18 @@ def main():
             shard=args.shard,
             run_id=args.run_id,
             work=args.work,
-            output=args.out,
+            output=output,
         )
     except (APIError, ValueError, FileExistsError, KeyError):
         parser.exit(
             1,
             "수집 설정·입력 또는 체크포인트 검증 실패; 원본 응답·키는 출력하지 않습니다.\n",
         )
+    print(f"결과 경로: {output}")
     print(
         "수집 완료"
         if complete
-        else "부분 수집 저장 완료; 할당량·실패 내역 확인 후 같은 work와 새 out으로 재개"
+        else "부분 수집 저장 완료; 할당량·실패 내역 확인 후 같은 인자로 재개"
     )
     return 0 if complete else 2
 

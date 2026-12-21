@@ -4,6 +4,7 @@ import hashlib
 import json
 import re
 import tempfile
+from collections import Counter
 from datetime import timedelta
 from pathlib import Path
 
@@ -28,6 +29,7 @@ def write_collection(
     collection_status="complete",
     source_kind="youtube",
     failed_video_ids=(),
+    disabled_video_ids=(),
 ):
     if not re.fullmatch(r"run_\d{8}T\d{6}Z", run_id):
         raise ValueError("run_id 형식이 올바르지 않습니다")
@@ -72,6 +74,13 @@ def write_collection(
             value is not None and value not in comment_ids
             for value in tables["comments"]["parent_comment_id"].to_pylist()
         )
+        replies = Counter(tables["comments"]["parent_comment_id"].to_pylist())
+        missing_replies = sum(
+            max(0, (row["reply_count"] or 0) - replies[row["comment_id"]])
+            for row in tables["comments"]
+            .select(["comment_id", "reply_count"])
+            .to_pylist()
+        )
         manifest = {
             "kind": "collection",
             "schema_version": SCHEMA_VERSION,
@@ -87,7 +96,11 @@ def write_collection(
             "collection_status": collection_status,
             "failed_video_ids": failures,
             "row_counts": {name: table.num_rows for name, table in tables.items()},
-            "quality": {"missing_parent_count": missing_parents},
+            "disabled_video_ids": list(disabled_video_ids),
+            "quality": {
+                "missing_parent_count": missing_parents,
+                "missing_reply_count": missing_replies,
+            },
             "files": files,
         }
         (stage / "manifest.json").write_text(

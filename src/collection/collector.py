@@ -145,16 +145,6 @@ def collect_video(client, ids, video_id):
                 textFormat="plainText",
             ):
                 capture(replies.get("items", []))
-        reply_counts = {}
-        for row in comments.values():
-            parent = row["parent_comment_id"]
-            if parent is not None:
-                reply_counts[parent] = reply_counts.get(parent, 0) + 1
-        if any(
-            reply_counts.get(ids.comment_id(parent), 0) < total
-            for parent, total in totals.items()
-        ):
-            raise APIError("incompleteReplies")
     tables = {
         name: table_from_rows(name, rows)
         for name, rows in {
@@ -199,8 +189,16 @@ def _collect_shard(client, ids, *, master, shard, run_id, work, output):
             "errors": {},
         }
         atomic_json(state_path, state)
+    disabled = state.setdefault("disabled_video_ids", [])
+
+    def save():
+        atomic_json(state_path, state)
+
+    save()
     selected, unfinished = [], []
     for index, video in enumerate(videos):
+        if video in disabled:
+            continue
         checkpoint = work / "videos" / video
         if (checkpoint / "manifest.json").exists():
             meta = json.loads((checkpoint / "manifest.json").read_text())
@@ -211,6 +209,8 @@ def _collect_shard(client, ids, *, master, shard, run_id, work, output):
                 or meta["pseudonym_key_version"] != ids.key_version
             ):
                 raise CollectionChanged("checkpointMetadataMismatch")
+            if set(meta["files"]) != {f"{name}.parquet" for name in SCHEMAS}:
+                raise CollectionChanged("checkpointFileMismatch")
             for file, info in meta["files"].items():
                 if (
                     hashlib.sha256((checkpoint / file).read_bytes()).hexdigest()
@@ -221,6 +221,9 @@ def _collect_shard(client, ids, *, master, shard, run_id, work, output):
                 name: pq.read_table(checkpoint / f"{name}.parquet") for name in SCHEMAS
             }
             validate_tables(tables)
+            if tables["videos"]["video_id"].to_pylist() != [video]:
+                raise CollectionChanged("checkpointVideoMismatch")
+            state["errors"].pop(video, None)
             selected.append(tables)
             continue
         started = client.clock()
@@ -240,12 +243,19 @@ def _collect_shard(client, ids, *, master, shard, run_id, work, output):
         except QuotaStop as error:
             state["errors"][video] = error.reason
             unfinished.extend(videos[index:])
-            atomic_json(state_path, state)
+            save()
             break
         except APIError as error:
-            state["errors"][video] = error.reason
+            if error.reason == "commentsDisabled":
+                disabled.append(video)
+                state["errors"].pop(video, None)
+            else:
+                state["errors"][video] = error.reason
+                unfinished.append(video)
+        except (KeyError, ValueError):
+            state["errors"][video] = "invalidVideoData"
             unfinished.append(video)
-        atomic_json(state_path, state)
+        save()
     # 채널은 여러 영상에서 반복되므로 최신 수집 행 전체를 남긴다.
     combined = {}
     for name in SCHEMAS:
@@ -273,7 +283,9 @@ def _collect_shard(client, ids, *, master, shard, run_id, work, output):
         finished_at=client.clock(),
         collection_status="partial" if unfinished else "complete",
         failed_video_ids=unfinished,
+        disabled_video_ids=disabled,
     )
+    save()
     return not unfinished
 
 

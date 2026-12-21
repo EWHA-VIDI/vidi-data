@@ -8,7 +8,7 @@
 
 1. VIDI-44(#5)의 `src/collection/pseudonyms.py`와 VIDI-45(#6)의 스키마·본체 적용
 2. 팀 공통 DATA_PSEUDONYM_KEY(32바이트 이상)와 DATA_PSEUDONYM_KEY_VERSION 주입
-3. 본인 프로젝트의 YOUTUBE_API_KEY 주입; 키는 채팅·Git·노트북 출력에 쓰지 않음
+3. VIDI 단일 프로젝트의 YOUTUBE_API_KEY 주입; 키는 채팅·Git·노트북 출력에 쓰지 않음
 4. 동결된 마스터 JSON 배열 준비; 실제 API 실행·정책 승인 범위는 팀 결정 준수
 
 ```json
@@ -31,7 +31,7 @@ python -m src.collection \
   --run-id run_20261120T030000Z \
   --work data/checkpoints/run_20261120T030000Z/shard_01 \
   --out data/collected/schema_v1/run_20261120T030000Z/shard_01 \
-  --budget-file data/budgets/project_jiyeon.json
+  --budget-file data/budgets/project_vidi.json
 ```
 
 키는 위 명령에 직접 넣지 않고 권한 있는 환경에서 환경변수로 주입한다. 시드·예시 키로 실제 수집하지 않는다. 예산 파일 이름은 키가 아니라 프로젝트를 식별하며 같은 프로젝트를 쓰는 모든 프로세스가 같은 파일을 공유한다.
@@ -50,7 +50,7 @@ python -m src.collection \
 
 **로컬 파일은 이 수집기를 통하지 않은 API 호출까지 알 수 없다.** Google Cloud의 프로젝트 사용량을 먼저 확인하고, 이미 사용한 양과 예비량을 반영해 `--daily-budget`을 더 작게 설정한다. 다른 기기에서 같은 프로젝트를 쓰면 중앙 예산 관리를 별도로 해야 한다. 키만 바꿔 카운터를 새로 시작하지 않는다.
 
-429·일시적 rate limit·5xx·네트워크 오류는 1·2·4초 대기 후 총 4회까지 시도하며 각 요청 timeout은 30초이다. 인증 실패는 반복하지 않고 실행을 중단한다. commentsDisabled·삭제 영상은 원본 응답 없이 실패 사유만 기록하고 다음 영상으로 진행한다. 전체 답글 수보다 실제 반환 개수가 적으면 완전 수집으로 표시하지 않는다. API 데이터는 수집 중 변할 수 있으며 시점 고정 스냅샷을 보장하지 않는다.
+429·일시적 rate limit·5xx·네트워크 오류는 1·2·4초 대기 후 총 4회까지 시도하며 각 요청 timeout은 30초이다. 인증 실패는 반복하지 않고 실행을 중단한다. commentsDisabled는 disabled_video_ids로 구분한다. 삭제 영상과 응답 형식 오류는 해당 영상만 실패 처리한다. 답글 부족분은 quality.missing_reply_count에 기록하고 받은 댓글을 유지한다. complete는 처리 종료를 뜻하며 누락 여부는 품질 지표를 함께 확인한다.
 
 ## 중단 후 재개
 
@@ -58,15 +58,10 @@ python -m src.collection \
 - 재실행하면 완료 영상은 checksum·스키마·키 버전·기한을 확인하고 API를 재호출하지 않음
 - 수집 중이던 영상은 원본 ID나 페이지 토큰을 저장하지 않고 영상 처음부터 다시 조회
 - 같은 work에서 마스터·run·shard·키·키 버전이 바뀌면 중단; 같은 work의 동시 실행도 차단
-- partial 결과가 있으면 같은 work와 **새로운 out 경로**로 재개
+- partial 결과가 있으면 같은 명령으로 재개한다. 기존 out은 보존하고 새 출력 경로를 표시한다.
 - 종료 코드 0은 complete, 2는 partial 저장, 1은 설정·입력·체크포인트 오류
 - 실행을 완전히 강제 종료해 partial 출력이 없어도 영상 체크포인트로 재개 가능
 
-```bash
-# 나머지 옵션은 위 실행과 같게 유지하고 out만 새 경로로 지정
-# --work data/checkpoints/run_20261120T030000Z/shard_01
-# --out data/collected/schema_v1/run_20261120T030000Z/shard_01_retry01
-```
 
 최종 채택할 결과를 팀 마스터/병합 기록에 남긴다. 체크포인트도 API 데이터 복사본이므로 30일 내 갱신·삭제하며, 만료된 체크포인트는 재사용을 막는다. state.json에는 마스터 해시·키 버전·가명 키 확인값·안전한 오류 코드만 저장하며 키 자체·계정 원본 ID·표시명·응답 JSON은 저장하지 않는다.
 
