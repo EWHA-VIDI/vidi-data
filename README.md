@@ -30,3 +30,20 @@ with open("resources/product_dict.json", encoding="utf-8") as f:
 | `unknown` | 판매 여부를 확인하지 못함. 시도한 내용은 `status_note`에 있음 | 함 |
 | `discontinued` | 단종. 댓글에 계속 나오므로 남김 | 함 |
 | `retired` | 사전 범위에서 뺀 제품. ID 재사용을 막으려고 남김 | 안 함 |
+
+## 샤드별 후보 JSON 생성 (VIDI-58)
+
+Python 3.12에서 각자 YOUTUBE_API_KEY를 환경변수로 주입한다. 프로젝트당 하루 검색 100회 제한 때문에 1과 2는 다른 프로젝트 또는 다른 날에 실행한다. 1·2는 키워드 검색, 3은 기준선 업로드 목록을 조회한다. 공통 videos.list와 VIDI-63의 필터·중복 배정 규칙을 사용한다.
+
+```bash
+python -m src.master_list.candidates 1 --root data/run
+python -m src.master_list.candidates 2 --root data/run
+python -m src.master_list.candidates 3 --root data/run
+python -m src.master_list.candidates publish --root data/run
+```
+
+서로 다른 환경에서는 비공개 작업 폴더에 shard_01~03의 source.json을 모은 뒤 publish한다. 원본 캐시와 검색 로그는 Git에 올리지 않고 30일 갱신·삭제 대상에 포함한다. quota 중단 시 같은 명령을 재실행한다. 새 탐색에는 새 root를 쓴다.
+
+candidates/shard_01.json부터 shard_03.json까지는 채널 ID와 제목을 제외한 후보 목록이다. summary.json에서 최소 채널 수와 검수 건수를 확인한다. type_check와 exclude_hints가 있는 영상은 비공개 원본에서 확인하고 동결한 뒤 수집기에 --master로 넘긴다. 댓글 5천 건 이상은 뒤에 배치한다.
+
+검증은 pytest 설치 후 `python -m pytest -q`로 실행한다.
