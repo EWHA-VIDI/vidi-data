@@ -33,7 +33,7 @@ with open("resources/product_dict.json", encoding="utf-8") as f:
 
 ## 샤드별 후보 JSON 생성 (VIDI-58)
 
-Python 3.12에서 각자 YOUTUBE_API_KEY를 환경변수로 주입한다. 프로젝트당 하루 검색 100회 제한 때문에 1과 2는 다른 프로젝트 또는 다른 날에 실행한다. 1·2는 키워드 검색, 3은 기준선 업로드 목록을 조회한다. 공통 videos.list와 VIDI-63의 필터·중복 배정 규칙을 사용한다.
+Python 3.12에서 VIDI 단일 Google Cloud 프로젝트의 YOUTUBE_API_KEY를 환경변수로 주입한다. 세 샤드는 프로젝트 할당량을 공유한다. 검색은 하루 100회 범위에서 1과 2를 서로 다른 날에 실행한다. 한도 증액은 공식 신청 절차를 따른다. 1·2는 키워드 검색, 3은 기준선 업로드 목록을 조회한다. 공통 videos.list와 VIDI-63의 필터·중복 배정 규칙을 사용한다.
 
 ```bash
 python -m src.master_list.candidates 1 --root data/run
