@@ -305,16 +305,16 @@ def collect_shard(client, ids, **options):
 
     work = Path(options["work"])
     work.mkdir(parents=True, exist_ok=True, mode=0o700)
-    if options.get("remote"):
-        # 원격 manifest가 없는 로컬 잔여물은 재사용하지 않는다.
-        from tempfile import TemporaryDirectory
-
-        with TemporaryDirectory(dir=work) as root:
-            options["work"] = Path(root)
-            return _collect_shard(client, ids, **options)
     with (work / ".collector.lock").open("a") as lock:
         try:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
             raise CollectionChanged("collectorAlreadyRunning") from None
+        remote = options.get("remote")
+        if remote:
+            from tempfile import TemporaryDirectory
+
+            with remote.lock(), TemporaryDirectory(dir=work) as root:
+                options["work"] = Path(root)
+                return _collect_shard(client, ids, **options)
         return _collect_shard(client, ids, **options)

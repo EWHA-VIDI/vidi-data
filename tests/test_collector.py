@@ -320,8 +320,16 @@ class RemoteTests(unittest.TestCase):
 
             def put_object(self, Bucket, Key, Body, **kwargs):
                 if kwargs.get("IfNoneMatch") == "*" and Key in objects:
-                    raise AssertionError(Key)
+                    raise ClientError(
+                        {"Error": {"Code": "PreconditionFailed"}}, "PutObject"
+                    )
                 objects[Key] = Body
+                return {"ETag": Body.hex()}
+
+            def delete_object(self, Bucket, Key, IfMatch):
+                if objects[Key].hex() != IfMatch:
+                    raise AssertionError("다른 세션의 잠금")
+                del objects[Key]
 
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder)
@@ -347,6 +355,12 @@ class RemoteTests(unittest.TestCase):
                     remote=remote,
                 )
 
+            with remote.lock():
+                with self.assertRaisesRegex(APIError, "collectorAlreadyRunning"):
+                    execute(0)
+                self.assertIn(remote.lock_key, objects)
+                self.assertFalse(api.calls)
+            self.assertNotIn(remote.lock_key, objects)
             api.fail.add(OTHER)
             self.assertFalse(execute(1))
             remote.budget.unlink()
@@ -362,6 +376,20 @@ class RemoteTests(unittest.TestCase):
             self.assertEqual(list(objects)[-1], remote.raw + "/manifest.json")
             with self.assertRaises(FileExistsError):
                 execute(4)
+            self.assertNotIn(remote.lock_key, objects)
+
+            second = RemoteShard(
+                Store(), "test", run, "shard_02", path / "other-budget"
+            )
+            with second.lock():
+                second.restore(path / "state")
+                budget = Budget(
+                    second.budget, 11, clock=lambda: NOW, persist=second.save_budget
+                )
+                budget.take()
+                self.assertEqual(json.loads(objects[remote.budget_key])["used"], 11)
+                with self.assertRaises(QuotaStop):
+                    budget.take()
 
     def test_invalid_video_and_missing_reply(self):
         class Sparse(Fake):

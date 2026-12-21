@@ -35,10 +35,6 @@ def main():
     except ImportError:
         parser.exit(1, "VIDI-44 가명 처리 모듈을 먼저 머지해야 합니다.\n")
     try:
-        client = YouTubeClient(
-            os.environ.get("YOUTUBE_API_KEY"),
-            Budget(args.budget_file, args.daily_budget),
-        )
         remote = None
         if args.bucket:
             import boto3
@@ -52,6 +48,14 @@ def main():
                 args.shard,
                 args.budget_file,
             )
+        client = YouTubeClient(
+            os.environ.get("YOUTUBE_API_KEY"),
+            Budget(
+                args.budget_file,
+                args.daily_budget,
+                persist=remote.save_budget if remote else None,
+            ),
+        )
         output = Path(args.out)
         if output.exists():
             output = Path(tempfile.mkdtemp(dir=output.parent)) / output.name

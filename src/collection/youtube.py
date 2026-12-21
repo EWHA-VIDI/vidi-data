@@ -41,7 +41,10 @@ def atomic_json(path, data):
 class Budget:
     """한 Google 프로젝트의 일일 호출 예산. 모든 키·샤드에서 같은 파일 사용."""
 
-    def __init__(self, path, limit=8000, clock=lambda: datetime.now(UTC)):
+    def __init__(
+        self, path, limit=8000, clock=lambda: datetime.now(UTC), *, persist=None
+    ):
+        self.persist = persist
         if not 1 <= limit <= 8000:
             raise ValueError("호출 예산은 1~8000이어야 합니다")
         self.path, self.limit, self.clock = Path(path), limit, clock
@@ -61,6 +64,8 @@ class Budget:
             if used >= self.limit:
                 raise QuotaStop("localBudgetExceeded")
             atomic_json(self.path, {"date": day, "used": used + 1})
+            if self.persist:
+                self.persist()  # 원격 저장 실패 시 API 요청을 보내지 않는다.
 
 
 class YouTubeClient:

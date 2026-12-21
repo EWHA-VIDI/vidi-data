@@ -79,6 +79,9 @@ python -m unittest discover -s tests -v
 
 ## Colab 세션 복구 (VIDI-60)
 
---bucket 또는 VIDI_DATA_BUCKET으로 비공개 버킷을 지정한다. 미지정 시 로컬만 사용한다. 샤드마다 별도 프로젝트와 한 세션만 쓴다. runs/<run_id>/control/schema_v1/<shard>/ 아래 state.json, budget.json과 videos/<video_id>/의 manifest가 있는 체크포인트를 복원한다. 없는 객체의 404를 구분하도록 해당 경로의 ListBucket 및 GetObject·PutObject 권한이 필요하다.
+--bucket 또는 VIDI_DATA_BUCKET으로 팀 비공개 버킷을 지정한다. runs/<run_id>/control/schema_v1/<shard>/ 아래 state.json과 manifest가 있는 영상별 체크포인트를 복원한다. partial은 로컬에만 출력하고 완료 시 raw에 파일 3개와 manifest를 순서대로 올린다. 완료본은 덮어쓰지 않는다. 제어 경로 복사본도 보관 기한을 적용한다.
 
-영상 단위로 예산을 저장하므로 강제 종료 시 마지막 영상 호출분은 Cloud 사용량과 대조해 예산을 낮춘다. partial은 로컬에만 출력한다. 완료 시 raw에 파일 3개와 manifest를 순서대로 올린다. 완료본은 덮어쓰지 않는다. 제어 경로 복사본도 보관 기한을 적용한다.
+- VIDI는 Google Cloud 프로젝트 하나를 사용한다. 샤드는 영상 목록만 나눈다. 할당량 증액은 공식 신청 절차를 따른다.
+- 동일 버킷에서 runs/control/schema_v1/budget.json을 실행·샤드 간 공유한다. 호출 전에 사용량을 저장하며 실패 시 호출하지 않는다. 이전 샤드별 예산에서 전환할 때는 당일 Cloud 잔여량을 확인하고 외부 호출분을 차감한다.
+- 로컬 잠금과 함께 runs/control/schema_v1/collector.lock을 IfNoneMatch 조건으로 획득한다. 예산과 체크포인트 덮어쓰기를 막기 위해 원격 수집은 전체 샤드에서 한 세션씩 순차 실행한다. 종료 시 해당 ETag로만 잠금을 해제한다. 강제 종료 후 잠금이 남으면 모든 수집 세션이 종료된 것을 확인한 담당자만 잠금 객체를 제거한다.
+- 버킷의 해당 경로에 ListBucket, GetObject, PutObject 및 잠금 객체에만 DeleteObject 권한이 필요하다. 로컬 전용 모드는 원격 모드와 병행하지 않는다.

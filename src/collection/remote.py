@@ -1,13 +1,15 @@
 """샤드당 한 세션에서 사용한다. manifest가 있는 객체 묶음만 복구한다."""
 
 import json
+from contextlib import contextmanager
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from uuid import uuid4
 
 from botocore.exceptions import ClientError
 
 from .schema import SCHEMAS
-from .youtube import atomic_json
+from .youtube import APIError, atomic_json
 
 FILES = [f"{name}.parquet" for name in SCHEMAS] + ["manifest.json"]
 
@@ -19,6 +21,40 @@ class RemoteShard:
         self.control = f"runs/{run}/control/schema_v1/{shard}"
         self.raw = f"runs/{run}/raw/schema_v1/{shard}"
         self.budget = Path(budget)
+
+    # 프로젝트 예산을 갱신하는 동안 다른 Colab의 쓰기를 막는다.
+    # 샤드와 run이 달라도 같은 VIDI 예산을 사용한다.
+    lock_key = "runs/control/schema_v1/collector.lock"
+    budget_key = "runs/control/schema_v1/budget.json"
+
+    @contextmanager
+    def lock(self):
+        try:
+            created = self.client.put_object(
+                Bucket=self.bucket,
+                Key=self.lock_key,
+                Body=uuid4().hex.encode(),
+                IfNoneMatch="*",
+            )
+        except ClientError as exc:
+            if exc.response["Error"]["Code"] in {
+                "PreconditionFailed",
+                "ConditionalRequestConflict",
+                "412",
+                "409",
+            }:
+                raise APIError("collectorAlreadyRunning") from None
+            raise
+        try:
+            yield
+        finally:
+            # 운영자가 오래된 잠금을 교체했더라도 새 소유자의 잠금은 지우지 않는다.
+            self.client.delete_object(
+                Bucket=self.bucket, Key=self.lock_key, IfMatch=created["ETag"]
+            )
+
+    def save_budget(self):
+        self.put(self.budget_key, self.budget)
 
     def read(self, key):
         try:
@@ -40,7 +76,7 @@ class RemoteShard:
         data = self.read(f"{self.control}/state.json")
         if data is not None:
             atomic_json(state, json.loads(data))
-        saved = self.read(f"{self.control}/budget.json")
+        saved = self.read(self.budget_key)
         if saved is not None:
             remote = json.loads(saved)
             local = json.loads(self.budget.read_text()) if self.budget.exists() else {}
@@ -52,7 +88,7 @@ class RemoteShard:
 
     def save(self, state):
         if self.budget.exists():
-            self.put(f"{self.control}/budget.json", self.budget)
+            self.save_budget()
         self.put(f"{self.control}/state.json", state)
 
     def restore_video(self, path):
