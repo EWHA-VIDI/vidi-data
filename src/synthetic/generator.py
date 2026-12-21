@@ -349,6 +349,9 @@ class _Builder:
             for group in (self.clusters, self.decoys):
                 for g in group:
                     g["comment_ids"] = [i for i in g["comment_ids"] if i not in late]
+            # 댓글이 모두 빠진 군집·함정은 정답에서도 뺀다
+            self.clusters = [g for g in self.clusters if g["comment_ids"]]
+            self.decoys = [g for g in self.decoys if g["comment_ids"]]
         for c in self.comments:
             if c["updated_at"] is not None and c["updated_at"] > cut:
                 c["updated_at"] = None

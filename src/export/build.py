@@ -1,13 +1,15 @@
 """탐지 결과를 조사관 화면(의심 후보 목록 + 근거 카드)에 넣을 형태로 바꾼다.
 
 화면 구성(Figma)과 파일 대응
-- 의심 후보 목록 (스코어 순)          → candidates.csv, candidates.json
+- 의심 후보 목록 (스코어 순)          → candidates.json
 - 근거 카드
   - 관계 그래프 (계정-댓글-영상)       → clusters/<id>.json 의 graph
   - 시간 동시성 타임라인               → clusters/<id>.json 의 timeline
   - 문장 유사도 비교                   → clusters/<id>.json 의 similar_pairs
   - 신호별 점수                        → clusters/<id>.json 의 signals
-  - CSV 내보내기 (댓글 원문 목록)      → comments.csv
+  - 군집 댓글 목록                     → clusters/<id>.json 의 comments
+
+댓글 원문은 다운로드할 수 없게 하기로 했으므로 CSV는 만들지 않는다.
 
 계정 ID는 가명(ch_…) 그대로 두고, 화면에는 군집 안 번호(계정 1, 계정 2…)로 보여준다.
 """
@@ -33,6 +35,17 @@ def _iso(t) -> str | None:
 
 def _video_url(video_id: str) -> str:
     return f"https://www.youtube.com/watch?v={video_id}"
+
+
+def _cluster_sim(r: pd.Series, rows: pd.DataFrame, p: Params) -> np.ndarray:
+    """rows 순서에 맞춘 틀 유사도 행렬."""
+    sim = r.get("sim")
+    if isinstance(sim, np.ndarray) and sim.shape == (len(r["comment_ids"]),) * 2:
+        pos = {cid: i for i, cid in enumerate(r["comment_ids"])}
+        idx = [pos[cid] for cid in rows["comment_id"]]
+        return sim[np.ix_(idx, idx)]
+    X = TfidfVectorizer(analyzer="char", ngram_range=p.ngram_range, lowercase=False).fit_transform(rows["masked"])
+    return (X @ X.T).toarray()
 
 
 def cluster_card(r: pd.Series, c: pd.DataFrame, videos: pd.DataFrame, channels: pd.DataFrame | None, p: Params,
@@ -126,10 +139,10 @@ def cluster_card(r: pd.Series, c: pd.DataFrame, videos: pd.DataFrame, channels: 
         )
 
     # 문장 유사도 비교: 서로 다른 계정끼리 가장 비슷한 쌍
+    # 탐지 때 계산한 유사도(같은 제품 댓글 전체로 학습한 TF-IDF)를 그대로 쓴다. 없으면 군집 안에서 다시 계산한다.
     pairs = []
     if len(rows) >= 2:
-        X = TfidfVectorizer(analyzer="char", ngram_range=p.ngram_range).fit_transform(rows["masked"])
-        sim = (X @ X.T).toarray()
+        sim = _cluster_sim(r, rows, p)
         authors = rows["author_channel_id"].to_numpy()
         ii, jj = np.triu_indices(len(rows), 1)
         keep = authors[ii] != authors[jj]
@@ -165,6 +178,7 @@ def cluster_card(r: pd.Series, c: pd.DataFrame, videos: pd.DataFrame, channels: 
             for s, lab in SIGNALS.items()
         },
         graph=dict(nodes=nodes, edges=edges),
+        early_hours=p.early_hours,
         timeline=timeline,
         similar_pairs=pairs,
         comments=comments,
@@ -212,29 +226,6 @@ def export(
             for k in cards
         ]
     )
-    cand.to_csv(out / "candidates.csv", index=False, encoding="utf-8-sig")
     (out / "candidates.json").write_text(cand.to_json(orient="records", force_ascii=False, indent=2), encoding="utf-8")
 
-    vinfo = videos.set_index("video_id")
-    rows = []
-    for k in cards:
-        vids = {n["id"]: n for n in k["graph"]["nodes"] if n["type"] == "video"}
-        for m in k["comments"]:
-            v = vids[m["video"]]
-            rows.append(
-                dict(
-                    rank=k["rank"],
-                    cluster_id=k["cluster_id"],
-                    product=k["product"],
-                    account=m["account"],
-                    video_title=v["title"],
-                    video_url=v["url"],
-                    published_at=m["published_at"],
-                    hours_after_upload=m["hours_after_upload"],
-                    is_reply=m["is_reply"],
-                    like_count=m["like_count"],
-                    text=m["text"],
-                )
-            )
-    pd.DataFrame(rows).to_csv(out / "comments.csv", index=False, encoding="utf-8-sig")
     return dict(n_clusters=len(cards), out=str(out))

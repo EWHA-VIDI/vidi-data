@@ -28,8 +28,8 @@ python -m src.detector --data data/synthetic/run01 --out data/detect/run01
 python -m src.evaluation --out data/eval/run01 --seeds 5
 ```
 
-- `data/detect/<run>/clusters.csv`: 군집별 신호 점수, 충족 여부, 근거 (분석용)
-- `data/detect/<run>/report/`: 조사관 화면 연동용 후보 목록(candidates.csv·json), 댓글 목록(comments.csv), 군집별 JSON(관계 그래프, 시간 분포, 유사 댓글 쌍, 신호별 점수), 미리보기 이미지
+- `data/detect/<run>/clusters.parquet`: 군집별 신호 점수, 충족 여부, 근거 (분석용)
+- `data/detect/<run>/report/`: 조사관 화면 연동용 후보 목록(candidates.json), 군집별 JSON(관계 그래프, 시간 분포, 유사 댓글 쌍, 신호별 점수, 군집 댓글), 미리보기 이미지. 댓글 원문은 다운로드하지 않기로 해서 CSV는 만들지 않는다
 - `data/eval/<run>/`: `results.csv`(seed × 설정별 지표), `summary.csv`(평균 ± 표준편차), 그래프
 
 `data/`는 gitignore 대상이다. 실제 댓글로 만든 결과는 GitHub에 올리지 않는다.
@@ -38,5 +38,6 @@ python -m src.evaluation --out data/eval/run01 --seeds 5
 
 - 찾음: 탐지 군집 댓글의 절반 이상이 심은 댓글이고, 심은 군집 하나의 댓글 절반 이상을 담으면 그 심은 군집을 찾은 것으로 본다. 같은 제품에 심은 군집 여러 개가 한 군집으로 합쳐져 잡히면 모두 찾은 것으로 센다.
 - 함정: 탐지 군집 댓글의 절반 이상이 함정 댓글이면 함정에 걸린 것으로 본다.
-- k: 탐지된 군집 중 심은 댓글 위주인 군집 수. 상위 k개 안의 탐지율, 함정 수, AP를 본다.
+- k: 탐지된 군집 중 심은 댓글 위주인 군집 수. 상위 k개 안의 탐지율, 함정 수를 본다.
+- AP: 심은 군집마다 처음 찾은 순위에서의 정밀도를 구해 심은 군집 전체 수로 평균낸다. 놓친 군집은 0으로 들어가고, 여러 조각으로 잡혀도 한 번만 센다.
 - 어블레이션: 신호 하나를 빼거나(가중치 0) 하나만 쓰는 설정, 군집 크기순·제품 언급량순 단순 방법과 비교한다.
