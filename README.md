@@ -30,7 +30,3 @@ with open("resources/product_dict.json", encoding="utf-8") as f:
 | `unknown` | 판매 여부를 확인하지 못함. 시도한 내용은 `status_note`에 있음 | 함 |
 | `discontinued` | 단종. 댓글에 계속 나오므로 남김 | 함 |
 | `retired` | 사전 범위에서 뺀 제품. ID 재사용을 막으려고 남김 | 안 함 |
-
-## 수집 운영
-
-[30일 갱신·삭제 일정과 담당](docs/data/retention.md)에서 각 실행의 만료 전 점검과 검수 자료 처리 절차를 확인한다.
