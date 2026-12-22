@@ -5,6 +5,8 @@
 
 from __future__ import annotations
 
+from datetime import UTC, datetime
+
 from .rules import RULES
 from .youtube import YouTube
 
@@ -36,4 +38,9 @@ def fetch_baseline(yt: YouTube, channels: dict[str, str] = BASELINE_CHANNELS, ma
     for cid in channels:
         if cid in uploads:
             ids.extend(yt.recent_video_ids(uploads[cid], RULES["baseline"].start, max_pages))
-    return dict(videos=yt.videos(ids), missing_channels=[c for c in channels if c not in uploads])
+    fetched_at = datetime.now(UTC).isoformat()
+    return {
+        "videos": yt.videos(ids),
+        "videos_fetched_at": fetched_at,
+        "missing_channels": [c for c in channels if c not in uploads],
+    }

@@ -47,3 +47,7 @@ python -m src.master_list.candidates publish --root data/run
 candidates/shard_01.json부터 shard_03.json까지는 채널 ID와 제목을 제외한 후보 목록이다. summary.json에서 최소 채널 수와 검수 건수를 확인한다. type_check와 exclude_hints가 있는 영상은 비공개 원본에서 확인하고 동결한 뒤 수집기에 --master로 넘긴다. 댓글 5천 건 이상은 뒤에 배치한다.
 
 검증은 pytest 설치 후 `python -m pytest -q`로 실행한다.
+
+각 source.json의 videos_fetched_at은 해당 샤드의 videos.list 첫 요청 직전 UTC 시각이다. 같은 영상은 이 시각이 가장 늦은 행 전체를 사용한다. 시각이 없으면 새 작업 폴더에서 다시 수집한다.
+
+summary.json의 summary 배열에서 기존 집계를 확인한다. collected_at_min은 모든 샤드의 조회 시각과 검색 이력 searched_at 중 가장 이른 값이며 expires_at은 30일 뒤다. 재발행해도 기한은 늘어나지 않는다.

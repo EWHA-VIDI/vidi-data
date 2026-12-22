@@ -59,3 +59,36 @@ def test_incomplete(tmp_path):
     with pytest.raises(FileNotFoundError):
         publish(tmp_path)
     assert not (tmp_path / "candidates").exists()
+
+
+def test_latest_metadata_and_earliest_expiry(tmp_path):
+    for n in (1, 2, 3):
+        discover(API(), n, tmp_path)
+        path = tmp_path / f"shard_{n:02d}/source.json"
+        source = json.loads(path.read_text())
+        assert source["videos_fetched_at"].endswith("+00:00")
+        source["videos_fetched_at"] = f"2026-11-0{4 - n}T01:00:00Z"
+        for hit in source["hits"]:
+            hit["searched_at"] = "2026-11-01T08:30:00+09:00"
+        for video in source["videos"]:
+            if video["id"] == "abcdefghijk":
+                video["statistics"]["commentCount"] = "121" if n == 1 else "0"
+        path.write_text(json.dumps(source))
+    publish(tmp_path)
+    folder = tmp_path / "candidates"
+    assert json.loads((folder / "shard_03.json").read_text())[0]["commentCount"] == 121
+    summary = json.loads((folder / "summary.json").read_text())
+    assert summary["collected_at_min"] == "2026-10-31T23:30:00+00:00"
+    assert summary["expires_at"] == "2026-11-30T23:30:00+00:00"
+    assert summary["summary"]
+
+
+def test_unknown_age_cannot_be_replaced_by_publish_time(tmp_path):
+    discover(API(), 1, tmp_path)
+    path = tmp_path / "shard_01/source.json"
+    source = json.loads(path.read_text())
+    del source["videos_fetched_at"]
+    path.write_text(json.dumps(source))
+    with pytest.raises(ValueError, match="다시 수집"):
+        publish(tmp_path)
+    assert not (tmp_path / "candidates").exists()
