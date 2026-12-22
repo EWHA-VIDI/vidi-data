@@ -59,6 +59,8 @@ class ProductMatcher:
             patterns.append(Pattern(normalize(p["product_name"]), pid, bool(p.get("name_needs_brand"))))
             for a in p.get("aliases") or []:
                 patterns.append(Pattern(normalize(a["text"]), pid, bool(a.get("needs_brand"))))
+        # 공개용 가리기에 쓰는 전체 브랜드 표기 (제품이 안 잡혀도 브랜드명만 나오면 가린다)
+        self.all_brands = sorted({b for bs in self.brands.values() for b in bs if len(b) >= 2}, key=len, reverse=True)
         # 긴 표기부터 확인해야 가장 긴 일치가 먼저 잡힌다
         self.patterns = sorted({pt for pt in patterns if len(pt.text) >= 2}, key=lambda pt: -len(pt.text))
 
@@ -79,7 +81,10 @@ class ProductMatcher:
         return sorted(found, key=lambda m: m.start)
 
     def redact(self, text: str, product: str = "[제품]", brand: str = "[브랜드]") -> str:
-        """발표·공개용: 원문에서 찾은 제품명과 그 제품의 브랜드명을 가린다 (띄어쓰기 등 원문 모양은 유지)."""
+        """발표·공개용: 원문에서 찾은 제품명과 사전의 모든 브랜드명을 가린다 (띄어쓰기 등 원문 모양은 유지).
+
+        브랜드는 제품 매칭 여부와 관계없이 가린다. 브랜드명만 언급한 댓글도 공개 자료에 브랜드가 드러나지 않게 하기 위해서다.
+        """
         text = str(text)
         keep = [i for i, ch in enumerate(text) if not _DROP.fullmatch(ch)]  # 정규화 문자 → 원문 위치
         norm = normalize(text)
@@ -89,14 +94,13 @@ class ProductMatcher:
         found = self.find(text)
         for m in found:
             spans.append((keep[m.start], keep[m.end - 1] + 1, product))
-        for pid in {m.product_id for m in found}:
-            for b in sorted(set(self.brands.get(pid, [])), key=len, reverse=True):
-                start = norm.find(b)
-                while b and start != -1:
-                    a, z = keep[start], keep[start + len(b) - 1] + 1
-                    if not any(a < e and z > s0 for s0, e, _ in spans):
-                        spans.append((a, z, brand))
-                    start = norm.find(b, start + 1)
+        for b in self.all_brands:
+            start = norm.find(b)
+            while start != -1:
+                a, z = keep[start], keep[start + len(b) - 1] + 1
+                if not any(a < e and z > s0 for s0, e, _ in spans):
+                    spans.append((a, z, brand))
+                start = norm.find(b, start + 1)
         for a, z, lab in sorted(spans, reverse=True):
             text = text[:a] + lab + text[z:]
         return text

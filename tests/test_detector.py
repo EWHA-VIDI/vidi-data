@@ -120,6 +120,13 @@ def test_제품명_가리기(matcher):
     assert "[제품]" in out and info.name not in out and out.endswith("좋아요")
 
 
+def test_브랜드명만_언급해도_가린다(matcher):
+    info = next(iter(matcher.products.values()))
+    out = matcher.redact(f"{info.brand} 제품은 다 순해요")
+    assert out == "[브랜드] 제품은 다 순해요"
+    assert matcher.redact("여드름 때문에 고민이에요") == "여드름 때문에 고민이에요"
+
+
 def test_조사관용_내보내기(run_small, matcher, tmp_path):
     import json
 
