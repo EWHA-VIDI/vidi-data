@@ -37,4 +37,4 @@ with open("resources/product_dict.json", encoding="utf-8") as f:
 - [채널·댓글 ID 가명 처리](docs/data/pseudonymization.md) (VIDI-44)
 - [공통 스키마 v1](docs/data/schema-v1.md) (VIDI-45)
 - [댓글 수집기 실행·호출 예산·중단 후 재개](docs/data/collector.md) (VIDI-45)
-- VIDI-60은 댓글 수집기에 --bucket을 지정하면 S3 체크포인트를 복원하고 완료본을 공유합니다.
+- [S3 체크포인트 복구·완료본 공유](docs/data/collector.md#colab-세션-복구-vidi-60) (VIDI-60)
