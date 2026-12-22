@@ -5,6 +5,7 @@ import json
 import re
 from collections import defaultdict
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 import pyarrow as pa
 import pyarrow.parquet as pq
@@ -12,6 +13,10 @@ import pyarrow.parquet as pq
 
 def normalize(text):
     return re.sub(r"[\s·-]+", "", text.lower())
+
+
+# 사전에서 한 브랜드만 사용하는 라인도 일상어일 수 있다.
+STANDALONE_LINES = frozenset({"리들샷", "다이브인"})
 
 
 class Matcher:
@@ -75,7 +80,8 @@ class Matcher:
                 valid = {
                     (b, None, line)
                     for b, line in values
-                    if b in brands or len(values) == 1
+                    if b in brands
+                    or (len(values) == 1 and normalize(line) in STANDALONE_LINES)
                 }
                 if not valid:
                     continue
@@ -103,19 +109,27 @@ def convert(source, target, matcher):
             for name in ("comment_id", "brand_id", "product_id", "line")
         ]
     )
-    source = pq.ParquetFile(source)
-    with (
-        Path(target).open("xb") as stream,
-        pq.ParquetWriter(stream, schema, compression="zstd") as writer,
-    ):
-        for batch in source.iter_batches(
-            batch_size=4096, columns=["comment_id", "text"]
+    target = Path(target)
+    if target.exists():
+        raise FileExistsError(target)
+    # 같은 파일시스템에서 완성된 Parquet만 노출하고 동시 실행의 결과도 덮어쓰지 않는다.
+    with TemporaryDirectory(dir=target.parent) as directory:
+        staged = Path(directory) / "mentions.parquet"
+        with (
+            pq.ParquetFile(source) as reader,
+            pq.ParquetWriter(staged, schema, compression="zstd") as writer,
         ):
-            rows = []
-            for comment in batch.to_pylist():
-                for hit in matcher.match(comment["text"]) or [(None, None, None)]:
-                    rows.append(dict(zip(schema.names, (comment["comment_id"], *hit))))
-            writer.write_table(pa.Table.from_pylist(rows, schema=schema))
+            for batch in reader.iter_batches(
+                batch_size=4096, columns=["comment_id", "text"]
+            ):
+                rows = []
+                for comment in batch.to_pylist():
+                    for hit in matcher.match(comment["text"]) or [(None, None, None)]:
+                        rows.append(
+                            dict(zip(schema.names, (comment["comment_id"], *hit)))
+                        )
+                writer.write_table(pa.Table.from_pylist(rows, schema=schema))
+        target.hardlink_to(staged)
 
 
 if __name__ == "__main__":

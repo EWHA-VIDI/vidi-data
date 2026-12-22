@@ -80,3 +80,31 @@ class Matching(unittest.TestCase):
             table = pq.read_table(out)
             self.assertNotIn("text", table.column_names)
             self.assertEqual(table["product_id"].to_pylist(), ["P0001", None])
+
+    def test_common_lines_need_brand(self):
+        for text, brand, line in [
+            ("영상 3번 봤어요", "넘버즈인", "3번"),
+            ("피부과에서 레이저 받았어요", "셀퓨전씨", "레이저"),
+            ("녹차 마시면서 보는 중", "시드물", "녹차"),
+        ]:
+            with self.subTest(text=text):
+                self.assertEqual(self.matcher.match(text), [])
+                self.assertEqual(self.matcher.match(brand + " " + line)[0][2], line)
+        self.assertTrue(self.matcher.match("리들샷"))
+
+    def test_failed_second_batch_is_not_published(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            src, out = Path(tmp) / "in.parquet", Path(tmp) / "out.parquet"
+            ids = [str(i) for i in range(4097)]
+            pq.write_table(
+                pa.table({"comment_id": ids, "text": [""] * 4096 + [None]}), src
+            )
+            with self.assertRaises((AttributeError, TypeError)):
+                convert(src, out, self.matcher)
+            self.assertFalse(out.exists())
+            self.assertEqual(list(Path(tmp).iterdir()), [src])
+            pq.write_table(pa.table({"comment_id": ids, "text": [""] * 4097}), src)
+            convert(src, out, self.matcher)
+            with self.assertRaises(FileExistsError):
+                convert(src, out, self.matcher)
+            self.assertEqual(pq.read_metadata(out).num_rows, 4097)
