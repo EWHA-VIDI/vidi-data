@@ -39,3 +39,10 @@ Python 3.12에서 `python -m pip install -r requirements.txt` 후 `python -m src
 - 공백·하이픈·가운뎃점을 제거하고 소문자로 비교한다. %와 +는 보존한다. 겹치면 긴 표기를 우선하고 동률은 제품, 라인, 브랜드 순이다. 라인 단독 표기는 사전에서 한 브랜드만 쓰는 리들샷·다이브인에 한해 인정한다. 나머지는 같은 댓글에 브랜드가 필요하다.
 - 같은 댓글 안에서 needs_brand, name_needs_brand, needs_context를 확인한다. 단종·판매 미확인 제품을 포함하고 retired는 제외한다. 리뉴얼명도 기존 ID에 연결한다.
 - `python -m unittest discover -s tests -p test_product_matcher.py`로 검증한다.
+
+## 데이터 수집 문서
+
+- [저장 형식·S3 공유 경로·재수집·보관 기한](docs/data/storage.md) (VIDI-43)
+- [채널·댓글 ID 가명 처리](docs/data/pseudonymization.md) (VIDI-44)
+- [공통 스키마 v1](docs/data/schema-v1.md) (VIDI-45)
+- [댓글 수집기 실행·호출 예산·중단 후 재개](docs/data/collector.md) (VIDI-45)
