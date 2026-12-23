@@ -157,7 +157,7 @@ def collect_video(client, ids, video_id):
     return tables
 
 
-def _collect_shard(client, ids, *, master, shard, run_id, work, output):
+def _collect_shard(client, ids, *, master, shard, run_id, work, output, remote=None):
     work, output = Path(work), Path(output)
     if output.exists():
         raise FileExistsError(
@@ -178,6 +178,8 @@ def _collect_shard(client, ids, *, master, shard, run_id, work, output):
     }
     work.mkdir(parents=True, exist_ok=True, mode=0o700)
     state_path = work / "state.json"
+    if remote:
+        remote.restore(state_path)
     if state_path.exists():
         state = json.loads(state_path.read_text())
         if state["binding"] != binding:
@@ -193,6 +195,8 @@ def _collect_shard(client, ids, *, master, shard, run_id, work, output):
 
     def save():
         atomic_json(state_path, state)
+        if remote:
+            remote.save(state_path)
 
     save()
     selected, unfinished = [], []
@@ -200,6 +204,8 @@ def _collect_shard(client, ids, *, master, shard, run_id, work, output):
         if video in disabled:
             continue
         checkpoint = work / "videos" / video
+        if remote:
+            remote.restore_video(checkpoint)
         if (checkpoint / "manifest.json").exists():
             meta = json.loads((checkpoint / "manifest.json").read_text())
             if utc(meta["expires_at"]) <= client.clock():
@@ -255,6 +261,9 @@ def _collect_shard(client, ids, *, master, shard, run_id, work, output):
         except (KeyError, ValueError):
             state["errors"][video] = "invalidVideoData"
             unfinished.append(video)
+        else:
+            if remote:
+                remote.publish(checkpoint)
         save()
     # 채널은 여러 영상에서 반복되므로 최신 수집 행 전체를 남긴다.
     combined = {}
@@ -286,6 +295,8 @@ def _collect_shard(client, ids, *, master, shard, run_id, work, output):
         disabled_video_ids=disabled,
     )
     save()
+    if remote and not unfinished:
+        remote.publish(output, final=True)
     return not unfinished
 
 
@@ -299,4 +310,11 @@ def collect_shard(client, ids, **options):
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
             raise CollectionChanged("collectorAlreadyRunning") from None
+        remote = options.get("remote")
+        if remote:
+            from tempfile import TemporaryDirectory
+
+            with remote.lock(), TemporaryDirectory(dir=work) as root:
+                options["work"] = Path(root)
+                return _collect_shard(client, ids, **options)
         return _collect_shard(client, ids, **options)

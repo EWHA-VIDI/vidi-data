@@ -303,6 +303,94 @@ class BatchingTests(unittest.TestCase):
         self.assertEqual(sizes, [1, 50, 50, 1])
         self.assertEqual(result["comments"].num_rows, 101)
 
+
+class RemoteTests(unittest.TestCase):
+    def test_restore_and_publish(self):
+        from botocore.exceptions import ClientError
+
+        from src.collection.remote import RemoteShard
+
+        objects = {}
+
+        class Store:
+            def get_object(self, Bucket, Key):
+                if Key not in objects:
+                    raise ClientError({"Error": {"Code": "NoSuchKey"}}, "GetObject")
+                return {"Body": io.BytesIO(objects[Key])}
+
+            def put_object(self, Bucket, Key, Body, **kwargs):
+                if kwargs.get("IfNoneMatch") == "*" and Key in objects:
+                    raise ClientError(
+                        {"Error": {"Code": "PreconditionFailed"}}, "PutObject"
+                    )
+                objects[Key] = Body
+                return {"ETag": Body.hex()}
+
+            def delete_object(self, Bucket, Key, IfMatch):
+                if objects[Key].hex() != IfMatch:
+                    raise AssertionError("다른 세션의 잠금")
+                del objects[Key]
+
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder)
+            master = path / "master.json"
+            master.write_text(
+                json.dumps([{"video_id": v, "shard": 1} for v in [VIDEO, OTHER]])
+            )
+            run = "run_20261120T030000Z"
+            remote = RemoteShard(Store(), "test", run, "shard_01", path / "budget")
+            remote.budget.write_text('{"date":"2026-11-19","used":10}')
+            api = Fake()
+
+            def execute(n):
+                api.calls.clear()
+                return collect_shard(
+                    api,
+                    IDs(),
+                    master=master,
+                    shard="shard_01",
+                    run_id=run,
+                    work=path / f"work{n}",
+                    output=path / f"out{n}",
+                    remote=remote,
+                )
+
+            with remote.lock():
+                with self.assertRaisesRegex(APIError, "collectorAlreadyRunning"):
+                    execute(0)
+                self.assertIn(remote.lock_key, objects)
+                self.assertFalse(api.calls)
+            self.assertNotIn(remote.lock_key, objects)
+            api.fail.add(OTHER)
+            self.assertFalse(execute(1))
+            remote.budget.unlink()
+            self.assertFalse(execute(2))
+            self.assertEqual(json.loads(remote.budget.read_text())["used"], 10)
+            self.assertEqual([p["id"] for e, p in api.calls if e == "videos"], [OTHER])
+            del objects[f"{remote.control}/videos/{VIDEO}/manifest.json"]
+            api.fail.clear()
+            self.assertTrue(execute(3))
+            self.assertEqual(
+                [p["id"] for e, p in api.calls if e == "videos"], [VIDEO, OTHER]
+            )
+            self.assertEqual(list(objects)[-1], remote.raw + "/manifest.json")
+            with self.assertRaises(FileExistsError):
+                execute(4)
+            self.assertNotIn(remote.lock_key, objects)
+
+            second = RemoteShard(
+                Store(), "test", run, "shard_02", path / "other-budget"
+            )
+            with second.lock():
+                second.restore(path / "state")
+                budget = Budget(
+                    second.budget, 11, clock=lambda: NOW, persist=second.save_budget
+                )
+                budget.take()
+                self.assertEqual(json.loads(objects[remote.budget_key])["used"], 11)
+                with self.assertRaises(QuotaStop):
+                    budget.take()
+
     def test_invalid_video_and_missing_reply(self):
         class Sparse(Fake):
             def pages(self, endpoint, **params):

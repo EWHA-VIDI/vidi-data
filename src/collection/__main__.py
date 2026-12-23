@@ -6,6 +6,8 @@ import sys
 import tempfile
 from pathlib import Path
 
+from botocore.exceptions import BotoCoreError, ClientError
+
 from .collector import collect_shard
 from .youtube import APIError, Budget, YouTubeClient
 
@@ -33,9 +35,26 @@ def main():
     except ImportError:
         parser.exit(1, "VIDI-44 가명 처리 모듈을 먼저 머지해야 합니다.\n")
     try:
+        remote = None
+        if args.bucket:
+            import boto3
+
+            from .remote import RemoteShard
+
+            remote = RemoteShard(
+                boto3.client("s3"),
+                args.bucket,
+                args.run_id,
+                args.shard,
+                args.budget_file,
+            )
         client = YouTubeClient(
             os.environ.get("YOUTUBE_API_KEY"),
-            Budget(args.budget_file, args.daily_budget),
+            Budget(
+                args.budget_file,
+                args.daily_budget,
+                persist=remote.save_budget if remote else None,
+            ),
         )
         output = Path(args.out)
         if output.exists():
@@ -48,7 +67,10 @@ def main():
             run_id=args.run_id,
             work=args.work,
             output=output,
+            remote=remote,
         )
+    except (BotoCoreError, ClientError):
+        parser.exit(1, "S3 연결·권한·기존 파일을 확인하세요.\n")
     except (APIError, ValueError, FileExistsError, KeyError):
         parser.exit(
             1,
