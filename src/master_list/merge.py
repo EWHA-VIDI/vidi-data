@@ -4,7 +4,8 @@
     1. 기준선 채널 영상 → 샤드 3 조건(채널당 25개 포함)을 통과하면 샤드 3
     2. 비립종·좁쌀 검색 → 샤드 2 조건을 통과하면 샤드 2
     3. 여드름 검색 → 샤드 1 조건을 통과하면 샤드 1
-고민 샤드의 채널당 상한(5개)에는 같은 채널에서 샤드 3이 수집한 그 고민 영상도 센다.
+채널당 상한은 조건(여드름·비립종·좁쌀·기준선)마다 따로 센다. 샤드 2는 한 채널에서 비립종 5개, 좁쌀 5개까지다.
+고민 샤드의 상한에는 같은 채널에서 샤드 3이 수집한 그 고민 영상도 센다.
 상한에 걸린 영상은 다음 순서의 샤드로 넘어간다.
 """
 
@@ -47,10 +48,10 @@ def build_master(videos: dict[str, dict], hits: list[dict], listed_at: str,
 
     def assign(shard: int, rule_of, cap_of, cap_used):
         pool = [r for r in rows.values() if r["shard"] is None and not r["reasons"][shard]]
-        by_ch = defaultdict(list)
+        groups = defaultdict(list)  # (채널, 조건)별로 상한을 센다
         for r in pool:
-            by_ch[r["info"].channel_id].append(r)
-        for ch, items in by_ch.items():
+            groups[(r["info"].channel_id, rule_of(r))].append(r)
+        for (ch, _), items in groups.items():
             items.sort(key=lambda r: (-count(r), r["info"].video_id))
             slots = max(0, cap_of(items[0]) - cap_used(ch, items[0]))
             for i, r in enumerate(items):
@@ -64,9 +65,10 @@ def build_master(videos: dict[str, dict], hits: list[dict], listed_at: str,
     # 1) 샤드 3
     assign(3, lambda r: "baseline", lambda r: RULES["baseline"].channel_cap, lambda ch, r: 0)
 
-    # 2) 샤드 2: 같은 채널에서 샤드 3이 수집한 비립종·좁쌀 영상도 상한에 셈
+    # 2) 샤드 2: 비립종·좁쌀을 따로 세고, 같은 채널에서 샤드 3이 수집한 같은 조건의 영상도 상한에 셈
     def used2(ch, r):
-        return sum(1 for s in shard3() if s["info"].channel_id == ch and s["kinds"] & {"milia", "comedone"})
+        return sum(1 for s in shard3() if s["info"].channel_id == ch and s["rule2"] == r["rule2"]
+                   and s["kinds"] & {"milia", "comedone"})
 
     assign(2, lambda r: r["rule2"], lambda r: RULES[r["rule2"]].channel_cap, used2)
 

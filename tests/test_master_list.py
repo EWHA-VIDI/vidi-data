@@ -112,6 +112,20 @@ def test_고민_샤드_채널_상한에_샤드3_고민영상을_센다():
     assert all("상한" in d["drop_reasons"] for d in res["dropped"])
 
 
+def test_샤드2_상한은_비립종과_좁쌀을_따로_센다():
+    # 기준선 채널에서 샤드 3이 비립종 영상 1개를 가져가면 비립종 자리만 4개로 준다
+    videos = {"b0": video("b0", title="비립종 크림 리뷰")}
+    for kind, word in (("m", "비립종"), ("c", "좁쌀")):
+        for i in range(6):
+            vid = f"{kind}{i}"
+            videos[vid] = video(vid, title=f"{word} 홈케어", comments=str(300 - i), published="2024-06-01T00:00:00Z")
+            videos["o" + vid] = video("o" + vid, title=f"{word} 홈케어", comments=str(300 - i), channel=OTHER)
+    hits = [hit(v, "comedone" if "c" in v else "milia") for v in videos]
+    res = build_master(videos, hits, "now")
+    got = {r["video_id"] for r in res["master"] if r["shard"] == 2}
+    assert got == {f"m{i}" for i in range(4)} | {f"c{i}" for i in range(5)} | {f"o{k}{i}" for k in "mc" for i in range(5)}
+
+
 def test_기준선_상한_초과는_고민_샤드로_넘어간다():
     videos = {f"v{i:02d}": video(f"v{i:02d}", title="여드름 크림 리뷰", comments=str(1000 - i)) for i in range(27)}
     hits = [hit("v26", "acne")]
