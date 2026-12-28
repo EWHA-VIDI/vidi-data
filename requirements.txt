@@ -3,4 +3,5 @@ pandas>=2.2
 pyarrow>=17.0
 scikit-learn>=1.4
 matplotlib>=3.8
+boto3>=1.41
 pytest>=8.0

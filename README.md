@@ -30,3 +30,20 @@ with open("resources/product_dict.json", encoding="utf-8") as f:
 | `unknown` | 판매 여부를 확인하지 못함. 시도한 내용은 `status_note`에 있음 | 함 |
 | `discontinued` | 단종. 댓글에 계속 나오므로 남김 | 함 |
 | `retired` | 사전 범위에서 뺀 제품. ID 재사용을 막으려고 남김 | 안 함 |
+
+## 댓글별 제품 매칭
+
+Python 3.12에서 `python -m pip install -r requirements.txt` 후 `python -m src.product_matcher data/comments.parquet data/mentions.parquet`을 실행한다. 하드 링크를 지원하는 로컬 파일시스템에서 완성된 파일만 새 경로에 게시한다. 원문은 저장하지 않는다.
+
+- comment_id별 서로 다른 제품마다 한 행을 쓴다. 제품이 없으면 brand_id와 line만 남기며 미매칭은 세 값 모두 null이다. 같은 브랜드의 제품을 찾은 경우 브랜드만 따로 세지 않는다.
+- 공백·하이픈·가운뎃점을 제거하고 소문자로 비교한다. %와 +는 보존한다. 겹치면 긴 표기를 우선하고 동률은 제품, 라인, 브랜드 순이다. 라인 단독 표기는 사전에서 한 브랜드만 쓰는 리들샷·다이브인에 한해 인정한다. 나머지는 같은 댓글에 브랜드가 필요하다.
+- 같은 댓글 안에서 needs_brand, name_needs_brand, needs_context를 확인한다. 단종·판매 미확인 제품을 포함하고 retired는 제외한다. 리뉴얼명도 기존 ID에 연결한다.
+- `python -m unittest discover -s tests -p test_product_matcher.py`로 검증한다.
+
+## 데이터 수집 문서
+
+- [저장 형식·S3 공유 경로·재수집·보관 기한](docs/data/storage.md) (VIDI-43)
+- [채널·댓글 ID 가명 처리](docs/data/pseudonymization.md) (VIDI-44)
+- [공통 스키마 v1](docs/data/schema-v1.md) (VIDI-45)
+- [댓글 수집기 실행·호출 예산·중단 후 재개](docs/data/collector.md) (VIDI-45)
+- [S3 체크포인트 복구·완료본 공유](docs/data/collector.md#colab-세션-복구-vidi-60) (VIDI-60)
