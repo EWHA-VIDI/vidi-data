@@ -64,7 +64,7 @@ def publish(root):
         for video in source["videos"]:
             vid = video["id"]
             if vid not in latest or fetched > latest[vid]:
-                videos[vid] = video
+                videos[vid] = {**video, "fetched_at": fetched.isoformat()}
                 latest[vid] = fetched
         hits.extend(source["hits"])
     result = build_master(videos, hits, datetime.now(UTC).isoformat())

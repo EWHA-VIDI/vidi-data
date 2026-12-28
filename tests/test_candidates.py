@@ -76,7 +76,9 @@ def test_latest_metadata_and_earliest_expiry(tmp_path):
         path.write_text(json.dumps(source))
     publish(tmp_path)
     folder = tmp_path / "candidates"
-    assert json.loads((folder / "shard_03.json").read_text())[0]["commentCount"] == 121
+    row = json.loads((folder / "shard_03.json").read_text())[0]
+    assert row["commentCount"] == 121
+    assert row["fetched_at"] == "2026-11-03T01:00:00+00:00"
     summary = json.loads((folder / "summary.json").read_text())
     assert summary["collected_at_min"] == "2026-10-31T23:30:00+00:00"
     assert summary["expires_at"] == "2026-11-30T23:30:00+00:00"

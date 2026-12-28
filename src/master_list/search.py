@@ -103,12 +103,19 @@ def run_search(yt: YouTube, names: list[str], log: Path) -> dict:
 
 
 def hits_from_log(log: Path) -> list[dict]:
-    """검색 로그 → 영상별 걸린 기록 (순위는 (키워드, 기간) 안에서 1부터)."""
+    """검색 로그 → 영상별 걸린 기록 (순위는 (키워드, 기간) 안에서 1부터).
+
+    한 페이지가 50개보다 적게 올 수 있어, 순위는 앞 페이지에서 실제로 받은 영상 수를 이어서 센다.
+    """
     hits = []
+    received: dict[tuple, int] = {}  # (plan, keyword, period) → 앞 페이지까지 받은 영상 수
     for p in _load(log):
+        key = (p["plan"], p["keyword"], p["period"])
+        before = received.get(key, 0)
+        received[key] = before + len(p["video_ids"])
         for i, vid in enumerate(p["video_ids"]):
             hits.append(dict(
                 video_id=vid, hit=p["plan"], keyword=p["keyword"], period=p["period"],
-                rank=(p["page"] - 1) * 50 + i + 1, searched_at=p["searched_at"],
+                rank=before + i + 1, searched_at=p["searched_at"],
             ))
     return hits

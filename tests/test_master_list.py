@@ -1,8 +1,10 @@
+import csv
 import io
 import json
 import urllib.error
 import urllib.parse
 
+from src.master_list.__main__ import CACHE, SEARCH_LOG, cmd_merge, load_cache, save_cache
 from src.master_list.baseline import fetch_baseline
 from src.master_list.merge import build_master
 from src.master_list.rules import RULES, categories_of, check, info_of, parse_duration, shard2_rule
@@ -183,9 +185,31 @@ def test_검색은_할당량에서_멈추고_이어서_한다(tmp_path):
     first = [c for c in fake.calls if c[0] == "search" and c[1]["q"] == kw]
     assert first[0][1]["pageToken"] == "2"
     ranks = {(h["video_id"], h["rank"]) for h in hits_from_log(log) if h["keyword"] == kw}
-    assert ranks >= {("a", 1), ("b", 2), ("c", 51)}
+    assert ranks >= {("a", 1), ("b", 2), ("c", 3)}  # 1페이지가 2개뿐이면 2페이지는 3위부터
     params = first[0][1]
     assert params["regionCode"] == "KR" and params["relevanceLanguage"] == "ko" and params["type"] == "video"
+
+
+def test_순위는_키워드와_기간마다_따로_센다(tmp_path):
+    log = tmp_path / "log.jsonl"
+    rows = [("k1", 0, 1, ["a", "b"]), ("k2", 0, 1, ["c"]), ("k1", 0, 2, ["d"]), ("k1", 1, 1, ["e"])]
+    log.write_text("".join(json.dumps(dict(plan="acne", keyword=k, period=p, page=n, video_ids=ids, searched_at="t")) + "\n"
+                           for k, p, n, ids in rows), encoding="utf-8")
+    assert {h["video_id"]: h["rank"] for h in hits_from_log(log)} == {"a": 1, "b": 2, "c": 1, "d": 3, "e": 1}
+
+
+def test_영상_조회_시각을_캐시와_마스터에_남긴다(tmp_path):
+    cache = tmp_path / CACHE
+    save_cache(cache, [video("a"), video("b")], "2026-12-01T00:00:00+00:00")
+    save_cache(cache, [video("a")], "2026-12-02T00:00:00+00:00")  # 다시 받으면 최신 시각
+    assert load_cache(cache)["a"]["fetched_at"] == "2026-12-02T00:00:00+00:00"
+    (tmp_path / SEARCH_LOG).write_text("", encoding="utf-8")
+    cmd_merge(tmp_path, None)
+    with (tmp_path / "master_videos.csv").open(encoding="utf-8-sig") as f:
+        rows = {r["video_id"]: r for r in csv.DictReader(f)}
+    assert rows["a"]["fetched_at"] == "2026-12-02T00:00:00+00:00"
+    assert rows["b"]["fetched_at"] == "2026-12-01T00:00:00+00:00"
+    assert rows["a"]["listed_at"] != rows["a"]["fetched_at"]
 
 
 def test_최대_검색_횟수는_문서와_같다():

@@ -39,7 +39,7 @@ def build_master(videos: dict[str, dict], hits: list[dict], listed_at: str,
         }
         rows[vid] = dict(
             info=info, kinds=kinds, first=first, is_base=is_base, rule2=rule2.name,
-            reasons=reasons, shard=None, rule=None, note=[],
+            reasons=reasons, shard=None, rule=None, note=[], fetched_at=video.get("fetched_at"),
         )
 
     def count(r):
@@ -104,6 +104,7 @@ def build_master(videos: dict[str, dict], hits: list[dict], listed_at: str,
             "type_check": r["shard"] == 3 and not i.video_types,  # 기준선 영상 종류 사람이 확인
             "exclude_hints": "|".join(i.exclude_hints) if r["shard"] in (1, 2) else "",  # 고민 샤드 제외 후보
             "defer": i.defer,
+            "fetched_at": r["fetched_at"],  # videos.list 조회 시각 (listed_at은 목록을 만든 시각)
             "listed_at": listed_at,
         }
         if r["shard"]:
