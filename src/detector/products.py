@@ -1,6 +1,6 @@
 """댓글에서 제품 찾기 (02 문서 3장 규칙의 단순 구현).
 
-- 정규화: 공백·하이픈·가운뎃점을 지우고 영문은 소문자. %, + 는 남긴다
+- 정규화: 공백·하이픈·가운뎃점을 지우고 영문은 소문자. %, + 와 숫자 사이 소수점(0.1%)은 남긴다
 - 매칭 대상: 제품명 + aliases. active·unknown·discontinued는 매칭, retired는 제외
 - 가장 긴 일치: 겹치면 가장 긴 표기를 쓴다
 - needs_brand 표기(제품명 포함)는 같은 댓글에 그 브랜드명·브랜드 별칭이 있을 때만 인정
@@ -13,7 +13,10 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 
-_DROP = re.compile(r"[\s\-·•ㆍ_.,!?~'\"()\[\]]+")
+_DROP = re.compile(r"[\s\-·•ㆍ_,!?~'\"()\[\]]|(?<!\d)\.|\.(?!\d)")  # 소수점이 아닌 마침표만 지운다
+
+
+REDACTED_ALL = "[가림]"  # 가릴 위치를 계산할 수 없는 댓글의 공개용 문구
 
 
 def normalize(text: str) -> str:
@@ -86,10 +89,12 @@ class ProductMatcher:
         브랜드는 제품 매칭 여부와 관계없이 가린다. 브랜드명만 언급한 댓글도 공개 자료에 브랜드가 드러나지 않게 하기 위해서다.
         """
         text = str(text)
-        keep = [i for i, ch in enumerate(text) if not _DROP.fullmatch(ch)]  # 정규화 문자 → 원문 위치
+        dropped = {m.start() for m in _DROP.finditer(text)}
+        # 정규화 문자 → 원문 위치. 'İ'처럼 소문자로 바꾸면 길이가 늘어나는 글자는 같은 위치를 여러 번 넣는다
+        keep = [i for i, ch in enumerate(text) if i not in dropped for _ in ch.lower()]
         norm = normalize(text)
-        if len(norm) != len(keep):  # 소문자 변환으로 길이가 바뀌는 드문 경우는 그대로 둔다
-            return text
+        if len(norm) != len(keep):  # 위치를 계산할 수 없으면 원문이 새지 않게 전체를 가린다
+            return REDACTED_ALL
         spans = []
         found = self.find(text)
         for m in found:

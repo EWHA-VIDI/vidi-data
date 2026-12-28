@@ -23,6 +23,12 @@ def test_정규화():
     assert normalize("10% + 징크") == "10%+징크"
 
 
+def test_소수점은_남기고_마침표는_지운다():
+    assert normalize("레티놀 0.1%") == "레티놀0.1%" != normalize("레티놀 01%")
+    assert normalize("Dr.G 좋아요... 5.5 토너.") == "drg좋아요5.5토너"
+    assert mask("0.1% 써요", []) != mask("01% 써요", [])
+
+
 def test_제품_찾기와_브랜드_조건(matcher):
     pid, info = next(iter(matcher.products.items()))
     assert matcher.primary(matcher.find(f"요즘 {info.name} 쓰는데 좋아요")) == pid
@@ -125,6 +131,13 @@ def test_브랜드명만_언급해도_가린다(matcher):
     out = matcher.redact(f"{info.brand} 제품은 다 순해요")
     assert out == "[브랜드] 제품은 다 순해요"
     assert matcher.redact("여드름 때문에 고민이에요") == "여드름 때문에 고민이에요"
+
+
+def test_소문자로_바꿀_때_길이가_달라져도_가린다(matcher):
+    info = next(iter(matcher.products.values()))
+    out = matcher.redact(f"İ {info.brand} {info.name} 좋아요 İ")
+    assert info.brand not in out and info.name not in out
+    assert out.startswith("İ ") and out.endswith("좋아요 İ") and "[제품]" in out
 
 
 def test_조사관용_내보내기(run_small, matcher, tmp_path):
