@@ -177,9 +177,14 @@ def detect(videos: pd.DataFrame, comments: pd.DataFrame, matcher: ProductMatcher
     """군집별 신호·점수 표. 점수 높은 순."""
     p = p or Params()
     c = prepare(comments, matcher)
+    return score_clusters(build_clusters(c, p), c, videos, matcher, p)
+
+
+def score_clusters(clusters: list[dict], c: pd.DataFrame, videos: pd.DataFrame, matcher: ProductMatcher, p: Params) -> pd.DataFrame:
+    """build_clusters() 결과에 신호·점수를 붙인다. c는 prepare() 결과다."""
     upload = pd.to_datetime(videos.set_index("video_id")["published_at"], utc=True)
     out = []
-    for k in build_clusters(c, p):
+    for k in clusters:
         rows = c.loc[k["index"]]
         promo = float(rows["masked"].str.contains("E").mean())
         if promo < p.min_promo_share:

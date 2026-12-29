@@ -47,3 +47,8 @@ Python 3.12에서 `python -m pip install -r requirements.txt` 후 `python -m src
 - [공통 스키마 v1](docs/data/schema-v1.md) (VIDI-45)
 - [댓글 수집기 실행·호출 예산·중단 후 재개](docs/data/collector.md) (VIDI-45)
 - [S3 체크포인트 복구·완료본 공유](docs/data/collector.md#colab-세션-복구-vidi-60) (VIDI-60)
+- [증거 JSON v1](docs/data/evidence-v1.md) (VIDI-102)
+
+## 분석 파이프라인
+
+`notebooks/analysis_pipeline.ipynb`에서 수집부터 증거 JSON 출력까지 단계별로 실행한다. 끊기면 같은 `run_id`로 다시 실행해 이어서 한다. 단계별 산출물과 재실행 규칙은 [src/pipeline/README.md](src/pipeline/README.md)에 있다. (VIDI-102)
