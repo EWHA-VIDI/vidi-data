@@ -2,7 +2,7 @@
 
 담당: 김서현 · VIDI-101
 
-분석 결과를 S3에 모두 올렸다는 표시다. 이 파일이 생기면 S3 알림이 SQS로 가고 BE가 적재를 시작한다(VIDI-114). 실행 가능한 기준은 [`resources/run-manifest-v1.schema.json`](../../resources/run-manifest-v1.schema.json)이다.
+분석 결과를 S3에 모두 올렸다는 표시다. 이 파일이 생기면 S3 알림이 SQS로 가고 BE가 적재를 시작한다(VIDI-114).
 
 ## 경로
 
@@ -19,14 +19,7 @@ runs/<run_id>/
 
 ## 필드
 
-| 필드 | 뜻 |
-| --- | --- |
-| schemaVersion | `v1` |
-| kind | `analysis`. 수집 manifest(`collection`)와 구분한다 |
-| runId | 실행 ID. BE는 이 값으로 이미 적재했는지 판단한다 |
-| topicId | 서비스 DB의 `topic.topic_id`. 파이프라인에는 주제 정보가 없어 올릴 때 정한다 |
-| generatedAt / expiresAt | `candidates.json`의 값과 같다 |
-| files[] | `path`(`runs/<run_id>/` 기준 상대 경로), `size`(바이트), `sha256`(소문자 hex) |
+필드와 설명은 [JSON 스키마](../../resources/run-manifest-v1.schema.json)에만 적는다. 업로드 전에 이 스키마로 검사한다.
 
 - 파일 내용은 [증거 JSON v1](evidence-v1.md)을 따른다.
 - 올린 시각은 넣지 않는다. 같은 결과면 manifest도 같아야 끊긴 업로드를 이어 올릴 때 비교할 수 있다.
