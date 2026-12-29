@@ -129,6 +129,13 @@ class PublishTest(unittest.TestCase):
             self.assertFalse(validator.is_valid({**manifest, "files": without}))
             self.assertFalse(validator.is_valid({**manifest, "files": manifest["files"] + core}))
 
+    def test_다른_실행의_결과면_올리지_않는다(self):
+        s3 = FakeS3()
+        other = {**load(self.run_.path("output") / "candidates.json"), "runId": "run_20261230T000000Z"}
+        with mock.patch("src.pipeline.publish.read_json", return_value=other), self.assertRaisesRegex(ValueError, "다른 실행"):
+            upload(self.run_, s3)
+        self.assertEqual(s3.objects, {})
+
     def test_출력_단계가_끝나지_않았으면_올리지_않는다(self):
         with tempfile.TemporaryDirectory() as root:
             with self.assertRaises(RuntimeError):

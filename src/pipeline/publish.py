@@ -26,6 +26,8 @@ def build_manifest(run: PipelineRun, topic_id: int) -> dict:
     """같은 결과로 다시 만들면 내용이 같다. 끊긴 업로드를 이어 올릴 때 비교할 수 있어야 해서 올린 시각은 넣지 않는다."""
     output = run.path("output")
     candidates = read_json(output / "candidates.json")
+    if candidates["runId"] != run.run_id:
+        raise ValueError(f"다른 실행의 결과입니다: {candidates['runId']}")
     done = run.verify("output")  # 저장할 때 남긴 파일 목록만 올린다
     manifest = {
         "schemaVersion": "v1",
