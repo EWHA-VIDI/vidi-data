@@ -31,11 +31,25 @@ python -c 'from src.pipeline import PipelineRun; PipelineRun("run_20261229T00000
 - 수집기는 영상별 체크포인트(`checkpoints/<shard>/`)가 있어 끝난 영상 다음부터 이어진다. `VIDI_DATA_BUCKET`이 있으면 체크포인트를 S3에도 저장한다. 수집이 끝난 결과는 `checkpoints/<shard>-collected/`에 남아, 그 뒤에 끊겨도 다시 수집하지 않는다.
 - `run.json`에 처음 설정을 남긴다. 단계를 시작할 때마다 비교해 설정, 제품 사전, 법령 표가 바뀌면 멈추므로 새 `run_id`를 쓴다. 앞 단계 산출물이 바뀌어도 멈춘다. 가명 키는 넣었는지만 남기므로 키를 바꾸면 `pseudonym_key_version`도 바꾼다. 코드 변경은 알아내지 못하니 탐지 코드를 고친 뒤에도 새 `run_id`를 쓴다.
 - Colab 세션이 사라지면 로컬 디스크도 지워진다. 이어서 하려면 ROOT를 세션 밖에 남는 폴더로 정한다. 실제 수집 데이터를 둘 수 있는 곳은 [저장 규칙](../../docs/data/storage.md)을 따른다.
-- `manifest.json`은 만들지 않는다. S3에 올리고 manifest를 쓰는 일은 VIDI-101에서 한다.
+- 단계 폴더에는 S3용 manifest를 만들지 않는다. 업로드할 때 `publish()`가 만든다.
 - 보관 기한(`expires_at`)이 지나면 실행 폴더 전체를 지운다.
+
+## S3에 올리기
+
+`06_output`을 확인한 뒤 `publish()`로 올린다. 결과 파일을 모두 올리고 `run-manifest.json`을 마지막에 쓰면 BE 적재가 시작된다. 형식은 [run-manifest-v1.md](../../docs/data/run-manifest-v1.md)에 있다. (VIDI-101)
+
+```python
+import boto3
+from src.pipeline import publish
+
+publish(run, boto3.client("s3"), bucket, topic_id=1)  # topic_id는 서비스 DB의 topic.topic_id
+```
+
+- 이미 있는 파일은 덮어쓰지 않는다. 끊기면 다시 실행한다. 같은 내용은 건너뛰고, 다른 내용이 있으면 멈춘다.
+- 보관 기한이 지난 수집 데이터는 올리지 않는다. 합성 데이터는 기한을 보지 않는다.
 
 ## 검증
 
 ```bash
-python -m unittest tests.test_pipeline -v
+python -m unittest tests.test_pipeline tests.test_publish -v
 ```

@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "VIDI run-manifest v1",
+  "description": "필드 설명은 docs/data/run-manifest-v1.md",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "kind", "runId", "topicId", "generatedAt", "expiresAt", "files"],
+  "properties": {
+    "schemaVersion": { "const": "v1" },
+    "kind": { "const": "analysis" },
+    "runId": { "type": "string", "pattern": "^run_[0-9]{8}T[0-9]{6}Z$" },
+    "topicId": { "type": "integer", "minimum": 1 },
+    "generatedAt": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$" },
+    "expiresAt": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$" },
+    "files": {
+      "type": "array",
+      "minItems": 2,
+      "allOf": [
+        {
+          "contains": { "properties": { "path": { "const": "analysis/schema_v1/candidates.json" } } },
+          "minContains": 1,
+          "maxContains": 1
+        },
+        {
+          "contains": { "properties": { "path": { "const": "analysis/schema_v1/rows.json" } } },
+          "minContains": 1,
+          "maxContains": 1
+        }
+      ],
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["path", "size", "sha256"],
+        "properties": {
+          "path": {
+            "type": "string",
+            "pattern": "^analysis/schema_v1/(candidates|rows|evidence/C[0-9]{3,})\\.json$"
+          },
+          "size": { "type": "integer", "minimum": 1 },
+          "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+        }
+      }
+    }
+  }
+}
