@@ -42,7 +42,7 @@ def collect(run: PipelineRun, out: Path) -> dict:
     elif cfg.source == "collected":
         source = Path(cfg.input_dir)
     else:
-        source = _run_collector(run, out / "collected")
+        source = _run_collector(run)
     for name in SCHEMAS:
         shutil.copyfile(source / f"{name}.parquet", out / f"{name}.parquet")
     shutil.copyfile(source / "manifest.json", out / SOURCE_MANIFEST)
@@ -52,15 +52,23 @@ def collect(run: PipelineRun, out: Path) -> dict:
             raise ValueError(f"{name}이 수집 manifest의 체크섬과 다릅니다")
     if cfg.source == "synthetic":
         shutil.copyfile(source / "labels.json", out / "labels.json")  # 평가용 정답. 뒤 단계는 읽지 않는다
-    if cfg.source != "collected":
         shutil.rmtree(source)
     return {name: pq.read_metadata(out / f"{name}.parquet").num_rows for name in SCHEMAS}
 
 
-def _run_collector(run: PipelineRun, target: Path) -> Path:
-    """수집기(VIDI-45)를 실행한다. 영상별 체크포인트가 남으므로 다시 실행하면 이어서 수집한다."""
+def _run_collector(run: PipelineRun) -> Path:
+    """수집기(VIDI-45)를 실행한다. 영상별 체크포인트가 남으므로 다시 실행하면 이어서 수집한다.
+
+    수집기는 S3에 이미 올린 run_id를 다시 받지 않는다. 그래서 수집이 끝난 결과는 단계 폴더 밖에 두고,
+    수집 뒤에 단계가 끊기면 그 결과를 그대로 쓴다.
+    """
     cfg, repo = run.config, Path(__file__).resolve().parents[2]
     work = run.dir / "checkpoints" / cfg.shard
+    finished, target = work.with_name(f"{cfg.shard}-collected"), work.with_name(f"{cfg.shard}-attempt")
+    if finished.exists():
+        return finished
+    if target.exists():
+        shutil.rmtree(target)  # 일부만 수집했거나 S3에 올리다 실패한 결과. 체크포인트에서 다시 만든다
     command = [
         sys.executable, "-m", "src.collection",
         "--master", str(Path(cfg.master).resolve()),
@@ -76,7 +84,8 @@ def _run_collector(run: PipelineRun, target: Path) -> Path:
         raise RuntimeError("수집이 일부만 끝났습니다. 할당량을 확인하고 이 단계를 다시 실행하면 이어서 수집합니다")
     if result.returncode:
         raise RuntimeError(f"수집기가 중단됐습니다: {result.stderr.strip()}")
-    return target
+    target.rename(finished)
+    return finished
 
 
 def pseudonymize(run: PipelineRun, out: Path) -> dict:
@@ -125,17 +134,13 @@ def preprocess(run: PipelineRun, out: Path) -> dict:
 
 
 def _read_prepared(run: PipelineRun) -> pd.DataFrame:
-    """작성자를 모르는 댓글은 계정을 비교할 수 없으므로 탐지에서 뺀다."""
-    comments = pd.read_parquet(run.path("preprocess") / "comments.parquet")
-    return comments[comments["author_channel_id"].notna()].reset_index(drop=True)
+    return pd.read_parquet(run.path("preprocess") / "comments.parquet")
 
 
 def cluster(run: PipelineRun, out: Path) -> dict:
     """같은 제품 댓글을 틀 유사도로 묶는다."""
     comments, params = _read_prepared(run), run.config.params
-    # 제품명만 적힌 댓글뿐인 제품은 비교할 글자 조각이 없어 벡터를 만들 수 없다
-    longest = comments["masked"].str.len().groupby(comments["product_id"]).transform("max")
-    clusters = build_clusters(comments[longest >= params.ngram_range[0]], params)
+    clusters = build_clusters(comments, params)
     ids = comments["comment_id"]
     pd.DataFrame(
         {

@@ -67,6 +67,8 @@ class PipelineConfig:
             data[name] = sha256(Path(data[name])) if data[name] else None
         if self.source == "collected":
             data["input"] = sha256(Path(self.input_dir) / "manifest.json")
+        if data["synthetic"].get("pseudonym_key") is not None:
+            data["synthetic"]["pseudonym_key"] = True  # 키는 남기지 않는다. 키를 바꾸면 pseudonym_key_version도 바꾼다
         return data
 
 
@@ -109,7 +111,7 @@ class PipelineRun:
     def is_done(self, stage: str) -> bool:
         return (self.path(stage) / DONE).exists()
 
-    def _verify(self, stage: str) -> dict:
+    def verify(self, stage: str) -> dict:
         folder = self.path(stage)
         done = read_json(folder / DONE)
         for name, digest in done["files"].items():
@@ -120,14 +122,16 @@ class PipelineRun:
 
     def stage(self, name: str) -> dict:
         """단계 하나를 실행하고 요약을 돌려준다. 이미 끝난 단계는 파일만 확인하고 건너뛴다."""
+        self._check_config()  # 노트북은 객체 하나를 계속 쓰므로 그사이 설정이나 파일이 바뀌었을 수 있다
         if self.is_done(name):
-            done = self._verify(name)
+            done = self.verify(name)
             print(f"[건너뜀] {name}: {done['summary']}")
             return done["summary"]
         order = list(STAGES)
         for previous in order[: order.index(name)]:
             if not self.is_done(previous):
                 raise RuntimeError(f"{previous} 단계를 먼저 실행하세요")
+            self.verify(previous)
 
         temporary = self.dir / f".partial-{STAGES[name][0]}"
         if temporary.exists():

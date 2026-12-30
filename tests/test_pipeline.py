@@ -136,6 +136,28 @@ class ResumeTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "videos.parquet"):
             quiet(run.stage, "collect")
 
+    def test_같은_객체로_이어가도_바뀐_설정과_앞_단계_파일을_알아낸다(self):
+        laws = Path(self.root) / "laws.json"
+        laws.write_bytes((REPO / "resources/related_laws.json").read_bytes())
+        run = make_run(self.root, laws=str(laws))
+        for name in list(STAGES)[:5]:
+            quiet(run.stage, name)
+        original = laws.read_text(encoding="utf-8")
+        laws.write_text(original + "\n", encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "laws"):
+            quiet(run.stage, "output")
+        laws.write_text(original, encoding="utf-8")
+        (run.path("preprocess") / "comments.parquet").write_bytes(b"changed")
+        with self.assertRaisesRegex(ValueError, "comments.parquet"):
+            quiet(run.stage, "output")
+
+    def test_가명_키는_설정_기록에_남기지_않는다(self):
+        run = make_run(self.root, synthetic={**SMALL, "pseudonym_key": "secret-key-value"})
+        self.assertNotIn("secret-key-value", (run.dir / "run.json").read_text(encoding="utf-8"))
+        with self.assertRaisesRegex(ValueError, "synthetic"):
+            make_run(self.root)
+        self.assertEqual(run.config.synthetic["pseudonym_key"], "secret-key-value")
+
     def test_앞_단계가_없으면_실행하지_않는다(self):
         with self.assertRaisesRegex(RuntimeError, "collect"):
             make_run(self.root).stage("score")
@@ -192,10 +214,12 @@ class CollectedDataTest(unittest.TestCase):
         self.assertEqual(evidence["timeline"]["baselineEarlyShare"], 0.0)  # 작성자를 모르는 같은 제품 댓글 1개
 
     def test_후보가_없어도_빈_목록으로_끝난다(self):
-        self.write(self.root / "in", [("a", "안녕하세요")])
-        run = make_run(self.root / "runs", source="collected", input_dir=str(self.root / "in"))
-        quiet(run.run)
-        self.assertEqual(load(run.path("output") / "candidates.json")["candidates"], [])
+        for name, comments in {"one": [("a", "안녕하세요")], "none": []}.items():
+            with self.subTest(name):
+                self.write(self.root / name, comments)
+                run = make_run(self.root / f"runs-{name}", source="collected", input_dir=str(self.root / name))
+                quiet(run.run)
+                self.assertEqual(load(run.path("output") / "candidates.json")["candidates"], [])
 
     def test_기한이_지났거나_원본_ID가_있거나_체크섬이_다르면_멈춘다(self):
         self.write(self.root / "old", [("a", "안녕")], collected_at=self.now - timedelta(days=31))
@@ -236,6 +260,27 @@ class CollectedDataTest(unittest.TestCase):
         self.assertEqual(works[0], works[1])
         self.assertTrue(Path(works[0]).exists())
         self.assertEqual(pq.read_metadata(run.path("collect") / "comments.parquet").num_rows, 1)
+
+
+    def test_수집이_끝난_뒤_단계가_끊기면_다시_수집하지_않는다(self):
+        master = self.root / "master.json"
+        master.write_text("[]")
+        run = make_run(self.root / "runs", source="youtube", master=str(master), shard="shard_01")
+        calls = []
+
+        def collector(command, **_):
+            calls.append(command)
+            self.write(Path(dict(zip(command[3::2], command[4::2]))["--out"]), [("a", "안녕")])
+            return subprocess.CompletedProcess(command, 1 if len(calls) == 1 else 0, "", "")
+
+        with mock.patch("src.pipeline.stages.subprocess.run", collector):
+            with self.assertRaisesRegex(RuntimeError, "중단"):  # 결과는 만들었지만 S3에 올리다 실패
+                quiet(run.stage, "collect")
+            with mock.patch("src.pipeline.stages.shutil.copyfile", side_effect=KeyboardInterrupt), self.assertRaises(KeyboardInterrupt):
+                quiet(run.stage, "collect")
+            quiet(run.stage, "collect")
+        self.assertEqual(len(calls), 2)
+        self.assertTrue(run.is_done("collect"))
 
 
 class EvidenceRuleTest(unittest.TestCase):
