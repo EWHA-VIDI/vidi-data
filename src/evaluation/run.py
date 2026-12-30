@@ -51,14 +51,14 @@ def run(seeds: list[int], products_path: str, cfg: Config, params: Params | None
         for name, w in ABLATIONS.items():
             res = score(base.drop(columns=["cluster_id", "rank", "suspicion_score", "signals_met"]), w)
             rows.append(dict(seed=seed, setting=name, **evaluate(res, data.clusters, data.decoys)))
+            if name == "full" and not example:
+                example = dict(seed=seed, result=res, clusters=data.clusters)
         # 단순 방법 1: 군집이 클수록 의심
         rows.append(dict(seed=seed, setting="baseline: cluster size", **evaluate(rerank(base, "n_comments"), data.clusters, data.decoys)))
         # 단순 방법 2: 제품 언급이 많을수록 의심 (군집의 제품 전체 언급 수)
         mention = data.comments.assign(pid=[matcher.primary(matcher.find(t)) for t in data.comments["text"]])["pid"].value_counts()
         rows.append(dict(seed=seed, setting="baseline: product mentions",
                          **evaluate(rerank(base.assign(m=base["product_id"].map(mention)), "m"), data.clusters, data.decoys)))
-        if not example:
-            example = dict(seed=seed, result=base, clusters=data.clusters)
     return pd.DataFrame(rows), example
 
 
@@ -149,4 +149,4 @@ def example_cluster(example: dict) -> dict:
     """발표용 예시: full 기준 1위 군집의 근거."""
     r = example["result"].iloc[0]
     return {k: (v if not isinstance(v, (np.floating, np.integer, np.bool_)) else v.item())
-            for k, v in r.drop(labels=["comment_ids", "account_ids"]).to_dict().items()}
+            for k, v in r.drop(labels=["comment_ids", "account_ids", "sim"]).to_dict().items()}

@@ -234,6 +234,22 @@ class IncompleteCommentTests(unittest.TestCase):
             self.assertIn("E", mask(text, []), text)
         self.assertNotIn("E", mask("피부가 안 좋아졌어요", []))
 
+    def test_조사나_부사가_끼어도_부정은_효과가_아니다(self):
+        for text in ("가라앉지는 않았어요", "가라앉지도 않아요", "개선이 되지 않았어요", "개선되지는 않았어요", "개선이 전혀 없어요",
+                     "개선이 하나도 안 됐어요", "개선 효과가 없어요", "개선된 게 없어요", "개선된 느낌이 없어요"):
+            self.assertNotIn("E", mask(text, []), text)
+        for text in ("개선돼서 트러블이 없어요", "좋아졌는데 안 비싸요", "가라앉지만 촉촉해요", "개선이 안정적이에요", "사라졌고 부작용도 없어요"):
+            self.assertIn("E", mask(text, []), text)
+
+    def test_댓글에_달러_기호가_있어도_미리보기를_만든다(self):
+        from src.export import export, render
+
+        text = f"여드름 때문에 고생했는데 {self.name} 쓰고 좋아졌어요 $\\notacommand$"
+        comments = self.comments([text] * 5, [f"ch_{i}" for i in range(5)])
+        with tempfile.TemporaryDirectory() as out:
+            export(detect(self.videos, comments, self.matcher), self.videos, comments, self.matcher, out)
+            render(Path(out) / "clusters" / "C001.json", Path(out) / "p.png")
+
     def test_함정_칭찬은_모두_효과_표현으로_잡힌다(self):
         from src.synthetic.text import EFFECT_PRAISE
 
@@ -285,3 +301,34 @@ class CommandTests(unittest.TestCase):
         self.assertEqual(df["recall_any"].max(), 0)
         self.assertEqual(example, {})
         self.assertEqual(len(summarize(df)), len(df))
+
+    def test_예시는_full_설정의_1위이고_내부_행렬을_담지_않는다(self):
+        from src.detector import Params
+        from src.evaluation.run import example_cluster, run
+
+        cfg = Config(n_videos=20, n_organic_accounts=1500, n_campaigns=6, balanced=True)
+        weights = {"account": 0, "text": 0, "time": 1}
+        _, example = run([3], str(FIXTURE), cfg, Params(weights=weights))
+        row = example["result"].iloc[0]
+        expected = 0.4 * row["account_score"] + 0.35 * row["text_score"] + 0.25 * row["time_score"]
+        self.assertAlmostEqual(row["suspicion_score"], expected)
+        self.assertNotIn("sim", example_cluster(example))
+
+
+class BackgroundTests(unittest.TestCase):
+    """평가에 쓰는 일반 댓글과 함정이 설정대로 만들어지는지."""
+
+    def test_시간_함정_계정은_한_번씩만_나온다(self):
+        for seed in range(5):
+            data = generate(load_products(FIXTURE), Config(seed=seed, n_videos=4, n_organic_accounts=30, n_decoys=6))
+            author = data.comments.set_index("comment_id")["author_channel_id"]
+            for decoy in data.decoys:
+                if decoy["kind"] == "time":
+                    self.assertTrue(author.loc[decoy["comment_ids"]].is_unique)
+
+    def test_팬은_loyal_favorite가_1이면_한_제품만_언급한다(self):
+        cfg = Config(seed=1, n_videos=10, n_organic_accounts=50, n_decoys=0, n_campaigns=0, loyal_ratio=1, loyal_favorite=1)
+        data = generate(load_products(FIXTURE), cfg)
+        matcher = ProductMatcher(FIXTURE)
+        product = data.comments["text"].map(lambda t: matcher.primary(matcher.find(t)))
+        self.assertEqual(product.groupby(data.comments["author_channel_id"]).nunique().max(), 1)

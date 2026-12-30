@@ -18,6 +18,7 @@ import json
 import random
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timedelta, timezone
+from itertools import islice
 from pathlib import Path
 
 import numpy as np
@@ -225,10 +226,11 @@ class _Builder:
             for _ in range(int(nrng.integers(lo, hi))):
                 author = rng.choice(loyal_ids) if loyal_ids and rng.random() < cfg.loyal_pick else rng.choice(accounts)
                 fan = author in loyal
-                if fan and rng.random() < cfg.mention_ratio * 2:
-                    product = loyal[author] if rng.random() < cfg.loyal_favorite else self.pick_product(self.products)
-                else:
-                    product = self.pick_product(self.products) if rng.random() < cfg.mention_ratio else None
+                # 제품을 언급할지 먼저 정하고(팬은 한 번 더 기회를 준다) 어떤 제품인지 고른다
+                product = None
+                if (fan and rng.random() < cfg.mention_ratio * 2) or rng.random() < cfg.mention_ratio:
+                    favorite = fan and rng.random() < cfg.loyal_favorite
+                    product = loyal[author] if favorite else self.pick_product(self.products)
                 at = v["published_at"] + timedelta(hours=float(nrng.exponential(48)))
                 if product is not None and (fan or rng.random() < cfg.genuine_review_ratio):
                     body = T.genuine_review(rng, product)
@@ -275,8 +277,11 @@ class _Builder:
                         ids.append(self.add_comment(v["video_id"], acc, T.decoy_text(rng, product, templates), at, nrng.poisson(2)))
             else:
                 product = rng.choice(pool)
-                for v in rng.sample(videos, k=min(len(videos), rng.randint(1, 2))):
-                    for acc in rng.sample(accounts, k=min(len(accounts), rng.randint(6, 10))):
+                targets = rng.sample(videos, k=min(len(videos), rng.randint(1, 2)))
+                sizes = [rng.randint(6, 10) for _ in targets]
+                crowd = iter(rng.sample(accounts, k=min(len(accounts), sum(sizes))))  # 영상이 둘이어도 계정은 겹치지 않는다
+                for v, size in zip(targets, sizes):
+                    for acc in islice(crowd, size):
                         at = v["published_at"] + timedelta(minutes=rng.uniform(1, 50))
                         ids.append(self.add_comment(v["video_id"], acc, T.decoy_text(rng, product, templates), at, nrng.poisson(3)))
             self.decoys.append(dict(decoy_id=f"D{i + 1:02d}", kind=kind, product_id=product.product_id, product=product.name, comment_ids=ids))

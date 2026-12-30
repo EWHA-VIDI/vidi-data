@@ -121,6 +121,7 @@ def render(card: dict | str | Path, path: str | Path, hide_product: bool = True)
             body = pr[side]["text_redacted"] if hide_product else pr[side]["text"]
             txt = "\n".join(textwrap.wrap(f"{pr[side]['account']}: {body}", 24))
             ax.text(0, y, txt, va="top", fontsize=9, color=INK, family=plt.rcParams["font.family"],
+                    parse_math=False,  # 댓글의 $...$를 수식으로 읽지 않는다
                     bbox=dict(boxstyle="round,pad=0.5", fc="#F4F3FD", ec="none"))
             y -= 0.45
         ax.text(0, 0.02, f"틀 유사도 {pr['similarity']:.2f} (1에 가까울수록 같은 틀)", fontsize=9, color=ACC)
