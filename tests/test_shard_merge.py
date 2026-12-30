@@ -18,7 +18,10 @@ class MergeTest(unittest.TestCase):
         self.root = Path(root.name)
         for n, shard in enumerate(SHARDS):
             data = rows()
-            data["comments"][0].update(text=shard, collected_at=utc(f"2026-11-18T03:2{n}:00Z"))
+            for group in data.values():
+                for row in group:
+                    row["collected_at"] = utc(f"2026-11-18T03:2{n}:00Z")
+            data["comments"][0]["text"] = shard
             write_collection(tables(data), self.root / shard, run_id="run_20261118T030000Z",
                              shard_id=shard, pseudonym_key_version="v1", source_kind="synthetic",
                              started_at="2026-11-18T03:00:00Z", finished_at="2026-11-18T03:30:00Z")
@@ -30,8 +33,10 @@ class MergeTest(unittest.TestCase):
         output = self.run_merge()
         manifest = json.loads((output / "manifest.json").read_text())
         self.assertEqual(manifest["row_counts"], {"videos": 1, "comments": 2, "channels": 2})
-        self.assertEqual(manifest["video_overlaps"]["video000001"]["excluded"], list(SHARDS[1:]))
+        self.assertEqual(manifest["video_overlaps"]["video000001"]["excluded"], list(SHARDS[:-1]))
         self.assertIn("shard_03", pq.read_table(output / "comments.parquet")["text"].to_pylist())
+        first = json.loads((self.root / SHARDS[0] / "manifest.json").read_text())
+        self.assertEqual(manifest["expires_at"], first["expires_at"])
         with self.assertRaises(FileExistsError):
             self.run_merge()
 
