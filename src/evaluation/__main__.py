@@ -31,6 +31,8 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--campaigns", type=int, default=60)
     ap.add_argument("--decoys", type=int, default=15, help="오탐 함정 수 (text/account/time을 돌아가며)")
     args = ap.parse_args(argv)
+    if args.seeds < 1:
+        ap.error("--seeds는 1 이상이어야 합니다")
 
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
