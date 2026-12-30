@@ -172,14 +172,14 @@ class CollectedDataTest(unittest.TestCase):
         self.root = Path(temporary.name)
         self.now = datetime.now(UTC).replace(microsecond=0)
 
-    def write(self, target, comments, collected_at=None, status="complete", run_id=RUN_ID):
+    def write(self, target, comments, collected_at=None, status="complete", run_id=RUN_ID, uploaded_ago=timedelta(days=2)):
         """comments: (작성자 또는 None, 본문)"""
         at = collected_at or self.now
         channel = lambda v: "ch_" + hashlib.sha256(v.encode()).hexdigest()  # noqa: E731
         authors = {a for a, _ in comments if a} | {"uploader"}
         rows = {
             "videos": [
-                dict(video_id="abcdefghijk", channel_id=channel("uploader"), title="t", description=None, published_at=at - timedelta(days=2),
+                dict(video_id="abcdefghijk", channel_id=channel("uploader"), title="t", description=None, published_at=at - uploaded_ago,
                      duration_seconds=None, view_count=None, like_count=None, comment_count=None, collected_at=at)
             ],
             "channels": [
@@ -212,6 +212,27 @@ class CollectedDataTest(unittest.TestCase):
         evidence = load(run.path("output") / "evidence/C001.json")
         self.assertIsNone(evidence["accounts"][0]["accountAgeDays"])
         self.assertEqual(evidence["timeline"]["baselineEarlyShare"], 0.0)  # 작성자를 모르는 같은 제품 댓글 1개
+
+    def test_게시_전_댓글은_집중_구간_비율에_세지_않는다(self):
+        info = list(ProductMatcher(PRODUCTS).products.values())[0]
+        same = f"여드름 때문에 고생했는데 {info.brand} {info.name} 쓰고 좋아졌어요"
+        comments = [(f"user{i}", same) for i in range(5)] + [("other", f"{info.name} 어디서 사요")]
+        self.write(self.root / "in", comments, uploaded_ago=timedelta(hours=23))  # 댓글이 게시 1시간 전에 달렸다
+        run = make_run(self.root / "runs", source="collected", input_dir=str(self.root / "in"))
+        quiet(run.run)
+        evidence = load(run.path("output") / "evidence/C001.json")
+        self.assertEqual({c["minutesAfterUpload"] for c in evidence["comments"]}, {0})
+        self.assertEqual(evidence["timeline"]["earlyShare"], 0.0)
+        self.assertEqual(evidence["timeline"]["baselineEarlyShare"], 0.0)
+        self.assertIn("안 비율 0%", evidence["signals"]["time"]["evidences"][0])
+
+    def test_실행_폴더는_소유자만_읽을_수_있다(self):
+        old = os.umask(0o022)
+        try:
+            run = make_run(self.root / "runs")
+        finally:
+            os.umask(old)
+        self.assertEqual(run.dir.stat().st_mode & 0o777, 0o700)
 
     def test_후보가_없어도_빈_목록으로_끝난다(self):
         for name, comments in {"one": [("a", "안녕하세요")], "none": []}.items():

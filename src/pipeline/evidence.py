@@ -145,7 +145,8 @@ def _comment_similarity(ids: list[str], authors: dict[str, str], sim: np.ndarray
 def build_evidence(
     run_id: str, candidate: pd.Series, sim: np.ndarray, comments: pd.DataFrame, clustered: set[str], created: pd.Series, laws: dict, params: Params
 ) -> dict:
-    """후보 하나의 증거. comments에는 uploaded_at, title, elapsed(업로드 후 경과, 0 이상)가 붙어 있다."""
+    """후보 하나의 증거. comments에는 uploaded_at, title, since_upload(업로드 후 경과, 게시 전이면 음수),
+    elapsed(화면에 보일 경과, 0 이상)가 붙어 있다."""
     ids = list(candidate["comment_ids"])
     rows = comments[comments["comment_id"].isin(ids)].sort_values(["published_at", "comment_id"])
     authors = dict(zip(rows["comment_id"], rows["author_channel_id"]))
@@ -160,7 +161,8 @@ def build_evidence(
     similarity = _comment_similarity(ids, authors, sim)
     expressions = common_expressions(dict(zip(rows["comment_id"], rows["text"])), authors)
 
-    early = pd.Timedelta(hours=params.early_hours)
+    # 탐지기의 시간 신호처럼 게시 전 댓글은 집중 구간 비율에 세지 않는다
+    zero, early = pd.Timedelta(0), pd.Timedelta(hours=params.early_hours)
     buckets = (rows["elapsed"] // pd.Timedelta(hours=BUCKET_HOURS) * BUCKET_HOURS).value_counts().sort_index()
     ordinary = comments[(comments["product_id"] == candidate["product_id"]) & ~comments["comment_id"].isin(clustered)]
 
@@ -211,8 +213,8 @@ def build_evidence(
             "bucketHours": BUCKET_HOURS,
             "buckets": [{"fromHour": int(h), "commentCount": int(n)} for h, n in buckets.items()],
             "earlyWindowHours": params.early_hours,
-            "earlyShare": _share(rows["elapsed"] <= early),
-            "baselineEarlyShare": _share(ordinary["elapsed"] <= early),
+            "earlyShare": _share(rows["since_upload"].between(zero, early)),
+            "baselineEarlyShare": _share(ordinary["since_upload"].between(zero, early)),
         },
         "accounts": accounts,
         "laws": related_laws(rows, laws),
@@ -280,8 +282,9 @@ def build_output(
     comments = comments.merge(
         videos[["video_id", "title", "published_at"]].rename(columns={"published_at": "uploaded_at"}), on="video_id", validate="many_to_one"
     )
-    # 최초 공개 영상은 게시 전에 댓글이 달릴 수 있어 0보다 작으면 0으로 본다
-    comments["elapsed"] = (comments["published_at"] - comments["uploaded_at"]).clip(lower=pd.Timedelta(0))
+    comments["since_upload"] = comments["published_at"] - comments["uploaded_at"]
+    # 최초 공개 영상은 게시 전에 댓글이 달릴 수 있어 화면에는 0으로 보인다
+    comments["elapsed"] = comments["since_upload"].clip(lower=pd.Timedelta(0))
     created = channels.set_index("channel_id")["published_at"]
     clustered = {cid for ids in candidates.get("comment_ids", []) for cid in ids}
 

@@ -91,7 +91,7 @@ class PipelineRun:
         self.run_id = run_id
         self.config = config or PipelineConfig()
         self.dir = Path(root) / run_id
-        self.dir.mkdir(parents=True, exist_ok=True)
+        self.dir.mkdir(mode=0o700, parents=True, exist_ok=True)  # 댓글 원문이 있어 다른 계정이 못 읽게 한다
         self._check_config()
 
     def _check_config(self) -> None:

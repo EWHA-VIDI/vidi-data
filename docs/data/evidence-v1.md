@@ -80,7 +80,7 @@
 | bucketHours | 막대 하나의 폭(시간) |
 | buckets[] | `fromHour`부터 bucketHours 동안의 `commentCount`. 0건인 구간은 넣지 않는다 |
 | earlyWindowHours | 집중 구간 길이. 탐지 기준값 `early_hours` |
-| earlyShare | 집중 구간에 달린 군집 댓글 비율 |
+| earlyShare | 집중 구간에 달린 군집 댓글 비율. 최초 공개 영상의 게시 전 댓글은 집중 구간에 세지 않는다(`minutesAfterUpload`와 `buckets`에는 0으로 넣는다) |
 | baselineEarlyShare | 이 실행의 후보에 들지 않은 같은 제품 댓글의 같은 비율. 그런 댓글이 없으면 null |
 
 ### accounts: 관련 계정

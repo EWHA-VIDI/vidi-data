@@ -1,3 +1,5 @@
+import contextlib
+import io
 import json
 import tempfile
 import unittest
@@ -236,9 +238,11 @@ class IncompleteCommentTests(unittest.TestCase):
 
     def test_조사나_부사가_끼어도_부정은_효과가_아니다(self):
         for text in ("가라앉지는 않았어요", "가라앉지도 않아요", "개선이 되지 않았어요", "개선되지는 않았어요", "개선이 전혀 없어요",
-                     "개선이 하나도 안 됐어요", "개선 효과가 없어요", "개선된 게 없어요", "개선된 느낌이 없어요"):
+                     "개선이 하나도 안 됐어요", "개선 효과가 없어요", "개선된 게 없어요", "개선된 느낌이 없어요",
+                     "진정되는 느낌이 없어요", "달라지는 게 없어요", "달라지는 거 없어요", "가라앉는 느낌이 전혀 없어요"):
             self.assertNotIn("E", mask(text, []), text)
-        for text in ("개선돼서 트러블이 없어요", "좋아졌는데 안 비싸요", "가라앉지만 촉촉해요", "개선이 안정적이에요", "사라졌고 부작용도 없어요"):
+        for text in ("개선돼서 트러블이 없어요", "좋아졌는데 안 비싸요", "가라앉지만 촉촉해요", "개선이 안정적이에요", "사라졌고 부작용도 없어요",
+                     "진정되는 느낌이에요", "달라지는 게 보여요"):
             self.assertIn("E", mask(text, []), text)
 
     def test_댓글에_달러_기호가_있어도_미리보기를_만든다(self):
@@ -290,6 +294,15 @@ class CommandTests(unittest.TestCase):
             comments.head(2).to_parquet(data / "comments.parquet")
             main(args)
             self.assertEqual(files(), ["memo.txt"])
+
+    def test_시드_수가_1보다_작으면_결과_파일을_건드리지_않는다(self):
+        from src.evaluation.__main__ import main
+
+        with tempfile.TemporaryDirectory() as tmp:
+            for seeds in ("0", "-1"):
+                with self.assertRaises(SystemExit), contextlib.redirect_stderr(io.StringIO()):
+                    main(["--out", str(Path(tmp) / "out"), "--seeds", seeds])
+            self.assertFalse((Path(tmp) / "out").exists())
 
     def test_찾은_군집이_없어도_평가를_끝낸다(self):
         from src.detector import Params
