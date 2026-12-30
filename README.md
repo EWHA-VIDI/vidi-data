@@ -47,3 +47,13 @@ Python 3.12에서 `python -m pip install -r requirements.txt` 후 `python -m src
 - [공통 스키마 v1](docs/data/schema-v1.md) (VIDI-45)
 - [댓글 수집기 실행·호출 예산·중단 후 재개](docs/data/collector.md) (VIDI-45)
 - [S3 체크포인트 복구·완료본 공유](docs/data/collector.md#colab-세션-복구-vidi-60) (VIDI-60)
+
+### 세 샤드 병합
+
+같은 실행의 검수 완료본을 한 디렉터리 아래 `shard_01`, `shard_02`, `shard_03`으로 놓고 실행한다.
+
+```sh
+python -m src.collection.merge data/collected/schema_v1/"$RUN_ID" data/merged/schema_v1/"$RUN_ID"
+```
+
+작성자 채널 조회와 일시 오류 재시도는 원본 ID를 가진 수집기가 수행한다. partial인 샤드는 기존 work로 수집을 재개한 뒤 병합한다. 병합기는 각 표의 기본 키마다 최신 collected_at 행을 택한다. 동률이면 샤드 번호가 작은 행을 사용한다. 중복 영상의 선택·제외 샤드는 manifest의 video_overlaps에 기록한다. 파생본도 가장 먼저 만료되는 입력 기한 안에 처리한다.
