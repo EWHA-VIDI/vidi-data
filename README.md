@@ -47,3 +47,5 @@ Python 3.12에서 `python -m pip install -r requirements.txt` 후 `python -m src
 - [공통 스키마 v1](docs/data/schema-v1.md) (VIDI-45)
 - [댓글 수집기 실행·호출 예산·중단 후 재개](docs/data/collector.md) (VIDI-45)
 - [S3 체크포인트 복구·완료본 공유](docs/data/collector.md#colab-세션-복구-vidi-60) (VIDI-60)
+
+수집 대상과 기준선 채널 선정은 [수집 범위 결정](docs/data/collection-scope.md)을 따른다.
