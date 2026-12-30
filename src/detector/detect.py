@@ -76,8 +76,13 @@ def _components(n: int, edges: np.ndarray) -> list[list[int]]:
 def build_clusters(c: pd.DataFrame, p: Params) -> list[dict]:
     """같은 제품을 언급한 댓글끼리 틀 유사도로 연결해 군집을 만든다."""
     clusters = []
-    for pid, g in c[c["product_id"].notna()].groupby("product_id"):
+    # 작성자를 모르는 댓글은 계정을 비교할 수 없어 뺀다. 군집에 들어가지 않으므로 계정·문장 신호에서도 빠진다
+    known = c[c["product_id"].notna() & c["author_channel_id"].notna()]
+    for pid, g in known.groupby("product_id"):
         if len(g) < p.min_comments:
+            continue
+        # 제품명만 적힌 댓글(틀이 "P" 한 글자)뿐이면 비교할 글자 조각이 없어 벡터를 만들 수 없다
+        if g["masked"].str.len().max() < p.ngram_range[0]:
             continue
         # lowercase=False: 자리표시자 P/C/E(대문자)가 영문 표기의 p/c/e와 섞이지 않게 한다 (normalize에서 이미 소문자로 바꿈)
         vec = TfidfVectorizer(analyzer="char", ngram_range=p.ngram_range, lowercase=False)

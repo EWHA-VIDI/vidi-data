@@ -1,3 +1,5 @@
+import tempfile
+import unittest
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -159,3 +161,45 @@ def test_조사관용_내보내기(run_small, matcher, tmp_path):
     assert all(v["url"].startswith("https://www.youtube.com/watch?v=") for v in videos)
     assert card["early_hours"] == 6
     assert render(card, tmp_path / "p.png").endswith("p.png")
+
+
+class IncompleteCommentTests(unittest.TestCase):
+    """작성자가 없거나 제품명만 적힌 댓글. unittest discover(data-ci)에서도 돌도록 TestCase로 둔다."""
+
+    def setUp(self):
+        self.matcher = ProductMatcher(FIXTURE)
+        self.name = next(iter(self.matcher.products.values())).name
+        self.start = datetime(2026, 1, 1, tzinfo=timezone.utc)
+        self.videos = pd.DataFrame([dict(video_id="v1", title="영상", published_at=self.start)])
+
+    def comments(self, texts, authors):
+        return pd.DataFrame([
+            dict(comment_id=f"c{i}", video_id="v1", author_channel_id=a, parent_comment_id=None, text=t,
+                 like_count=0, published_at=self.start + timedelta(minutes=i + 1))
+            for i, (t, a) in enumerate(zip(texts, authors))
+        ])
+
+    def test_작성자를_모르는_댓글은_군집에서_뺀다(self):
+        from src.export import export
+
+        text = f"여드름 때문에 고생했는데 {self.name} 쓰고 좋아졌어요"
+        for missing in (None, pd.NA, float("nan")):
+            with self.subTest(missing=missing), tempfile.TemporaryDirectory() as out:
+                comments = self.comments([text] * 8, [f"ch_{i}" for i in range(6)] + [missing] * 2)
+                comments.loc[0, "parent_comment_id"] = "c7"  # 작성자를 모르는 댓글에 단 답글
+                res = detect(self.videos, comments, self.matcher)
+                self.assertEqual(len(res), 1)
+                self.assertEqual(res.iloc[0]["comment_ids"], [f"c{i}" for i in range(6)])
+                self.assertEqual(res.iloc[0]["n_accounts"], 6)
+                self.assertIn("표현을 쓴 계정 6개", res.iloc[0]["text_evidence"])
+                self.assertEqual(export(res, self.videos, comments, self.matcher, out)["n_clusters"], 1)
+
+    def test_작성자를_모르는_댓글로_최소_댓글_수를_채우지_않는다(self):
+        text = f"여드름 때문에 고생했는데 {self.name} 쓰고 좋아졌어요"
+        self.assertTrue(detect(self.videos, self.comments([text] * 6, ["ch_1", "ch_2", "ch_3", "ch_4", None, None]), self.matcher).empty)
+
+    def test_제품명만_적힌_댓글뿐인_제품은_건너뛴다(self):
+        other = list(self.matcher.products.values())[1].name
+        texts = [self.name] * 5 + [f"여드름 때문에 고생했는데 {other} 쓰고 좋아졌어요"] * 5
+        res = detect(self.videos, self.comments(texts, [f"ch_{i}" for i in range(10)]), self.matcher)
+        self.assertEqual(res["comment_ids"].to_list(), [[f"c{i}" for i in range(5, 10)]])  # 다른 제품은 그대로 찾는다
