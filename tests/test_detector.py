@@ -234,6 +234,12 @@ class IncompleteCommentTests(unittest.TestCase):
             self.assertIn("E", mask(text, []), text)
         self.assertNotIn("E", mask("피부가 안 좋아졌어요", []))
 
+    def test_함정_칭찬은_모두_효과_표현으로_잡힌다(self):
+        from src.synthetic.text import EFFECT_PRAISE
+
+        for template in EFFECT_PRAISE:
+            self.assertIn("E", mask(template.format(p="", c="여드름"), []), template)
+
 
 class CommandTests(unittest.TestCase):
     """명령으로 실행할 때의 결과 파일."""
