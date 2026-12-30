@@ -1,3 +1,6 @@
+import json
+import tempfile
+import unittest
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -141,8 +144,6 @@ def test_소문자로_바꿀_때_길이가_달라져도_가린다(matcher):
 
 
 def test_조사관용_내보내기(run_small, matcher, tmp_path):
-    import json
-
     from src.export import export, render
 
     data, res = run_small
@@ -159,3 +160,175 @@ def test_조사관용_내보내기(run_small, matcher, tmp_path):
     assert all(v["url"].startswith("https://www.youtube.com/watch?v=") for v in videos)
     assert card["early_hours"] == 6
     assert render(card, tmp_path / "p.png").endswith("p.png")
+
+
+class IncompleteCommentTests(unittest.TestCase):
+    """작성자가 없거나 제품명만 적힌 댓글. unittest discover(data-ci)에서도 돌도록 TestCase로 둔다."""
+
+    def setUp(self):
+        self.matcher = ProductMatcher(FIXTURE)
+        self.name = next(iter(self.matcher.products.values())).name
+        self.start = datetime(2026, 1, 1, tzinfo=timezone.utc)
+        self.videos = pd.DataFrame([dict(video_id="v1", title="영상", published_at=self.start)])
+
+    def comments(self, texts, authors):
+        return pd.DataFrame([
+            dict(comment_id=f"c{i}", video_id="v1", author_channel_id=a, parent_comment_id=None, text=t,
+                 like_count=0, published_at=self.start + timedelta(minutes=i + 1))
+            for i, (t, a) in enumerate(zip(texts, authors))
+        ])
+
+    def test_작성자를_모르는_댓글은_군집에서_뺀다(self):
+        from src.export import export
+
+        text = f"여드름 때문에 고생했는데 {self.name} 쓰고 좋아졌어요"
+        for missing in (None, pd.NA, float("nan")):
+            with self.subTest(missing=missing), tempfile.TemporaryDirectory() as out:
+                comments = self.comments([text] * 8, [f"ch_{i}" for i in range(6)] + [missing] * 2)
+                comments.loc[0, "parent_comment_id"] = "c7"  # 작성자를 모르는 댓글에 단 답글
+                res = detect(self.videos, comments, self.matcher)
+                self.assertEqual(len(res), 1)
+                self.assertEqual(res.iloc[0]["comment_ids"], [f"c{i}" for i in range(6)])
+                self.assertEqual(res.iloc[0]["n_accounts"], 6)
+                self.assertIn("표현을 쓴 계정 6개", res.iloc[0]["text_evidence"])
+                self.assertEqual(export(res, self.videos, comments, self.matcher, out)["n_clusters"], 1)
+
+    def test_작성자를_모르는_댓글로_최소_댓글_수를_채우지_않는다(self):
+        text = f"여드름 때문에 고생했는데 {self.name} 쓰고 좋아졌어요"
+        self.assertTrue(detect(self.videos, self.comments([text] * 6, ["ch_1", "ch_2", "ch_3", "ch_4", None, None]), self.matcher).empty)
+
+    def test_제품명만_적힌_댓글뿐인_제품은_건너뛴다(self):
+        other = list(self.matcher.products.values())[1].name
+        texts = [self.name] * 5 + [f"여드름 때문에 고생했는데 {other} 쓰고 좋아졌어요"] * 5
+        res = detect(self.videos, self.comments(texts, [f"ch_{i}" for i in range(10)]), self.matcher)
+        self.assertEqual(res["comment_ids"].to_list(), [[f"c{i}" for i in range(5, 10)]])  # 다른 제품은 그대로 찾는다
+
+    def test_행_번호가_겹쳐도_탐지한다(self):
+        text = f"여드름 때문에 고생했는데 {self.name} 쓰고 좋아졌어요"
+        comments = self.comments([text] * 5, [f"ch_{i}" for i in range(5)])
+        comments.index = [0] * 5  # pd.concat을 ignore_index 없이 한 경우
+        self.assertEqual(detect(self.videos, comments, self.matcher).iloc[0]["n_comments"], 5)
+
+    def test_업로드_전_댓글은_시간_신호에서_세지_않는다(self):
+        from src.export import export
+
+        text = f"여드름 때문에 고생했는데 {self.name} 쓰고 좋아졌어요"
+        comments = self.comments([text] * 5 + ["영상 잘 봤어요"] * 5, [f"ch_{i}" for i in range(10)])
+        comments.loc[:4, "published_at"] -= timedelta(hours=2)
+        comments.loc[5:, "published_at"] += timedelta(days=2)
+        res = detect(self.videos, comments, self.matcher)
+        self.assertEqual(res.iloc[0]["time_score"], 0)
+        self.assertFalse(res.iloc[0]["time_met"])
+        with tempfile.TemporaryDirectory() as out:
+            export(res, self.videos, comments, self.matcher, out)
+            card = json.loads((Path(out) / "clusters" / "C001.json").read_text(encoding="utf-8"))
+        self.assertEqual(card["timeline"][0]["video_early_share"], 0)
+
+    def test_계정_근거는_집중_기준을_그대로_적는다(self):
+        text = f"여드름 때문에 고생했는데 {self.name} 쓰고 좋아졌어요"
+        res = detect(self.videos, self.comments([text] * 5, [f"ch_{i}" for i in range(5)]), self.matcher)
+        self.assertIn("제품 언급의 50% 이상이 이 제품인 계정", res.iloc[0]["account_evidence"])
+
+    def test_안으로_끝나는_말은_부정이_아니다(self):
+        for text in ("2주 동안 좋아졌어요", "그동안 많이 줄었어요", "불안 줄었어요"):
+            self.assertIn("E", mask(text, []), text)
+        self.assertNotIn("E", mask("피부가 안 좋아졌어요", []))
+
+    def test_조사나_부사가_끼어도_부정은_효과가_아니다(self):
+        for text in ("가라앉지는 않았어요", "가라앉지도 않아요", "개선이 되지 않았어요", "개선되지는 않았어요", "개선이 전혀 없어요",
+                     "개선이 하나도 안 됐어요", "개선 효과가 없어요", "개선된 게 없어요", "개선된 느낌이 없어요"):
+            self.assertNotIn("E", mask(text, []), text)
+        for text in ("개선돼서 트러블이 없어요", "좋아졌는데 안 비싸요", "가라앉지만 촉촉해요", "개선이 안정적이에요", "사라졌고 부작용도 없어요"):
+            self.assertIn("E", mask(text, []), text)
+
+    def test_댓글에_달러_기호가_있어도_미리보기를_만든다(self):
+        from src.export import export, render
+
+        text = f"여드름 때문에 고생했는데 {self.name} 쓰고 좋아졌어요 $\\notacommand$"
+        comments = self.comments([text] * 5, [f"ch_{i}" for i in range(5)])
+        with tempfile.TemporaryDirectory() as out:
+            export(detect(self.videos, comments, self.matcher), self.videos, comments, self.matcher, out)
+            render(Path(out) / "clusters" / "C001.json", Path(out) / "p.png")
+
+    def test_함정_칭찬은_모두_효과_표현으로_잡힌다(self):
+        from src.synthetic.text import EFFECT_PRAISE
+
+        for template in EFFECT_PRAISE:
+            self.assertIn("E", mask(template.format(p="", c="여드름"), []), template)
+
+
+class CommandTests(unittest.TestCase):
+    """명령으로 실행할 때의 결과 파일."""
+
+    def test_내보낸_후보만_미리보기를_만들고_옛_결과는_지운다(self):
+        from src.detector.__main__ import main
+
+        products = load_products(FIXTURE)
+        names = [p.name for p in products[:2]]
+        start = datetime(2026, 1, 1, tzinfo=timezone.utc)
+        videos = pd.DataFrame([dict(video_id="v1", title="영상", published_at=start)])
+        comments = pd.DataFrame([
+            dict(comment_id=f"c{i}", video_id="v1", author_channel_id=f"ch_{i}", parent_comment_id=None,
+                 text=f"여드름 때문에 고생했는데 {names[i // 5]} 쓰고 좋아졌어요", like_count=0,
+                 published_at=start + timedelta(minutes=i + 1))
+            for i in range(10)
+        ])
+        with tempfile.TemporaryDirectory() as tmp:
+            data, out = Path(tmp) / "data", Path(tmp) / "out"
+            data.mkdir()
+            videos.to_parquet(data / "videos.parquet")
+            args = ["--data", str(data), "--out", str(out), "--products", str(FIXTURE)]
+            files = lambda: sorted(p.relative_to(out).as_posix() for p in out.rglob("*") if p.is_file())  # noqa: E731
+
+            comments.to_parquet(data / "comments.parquet")
+            main([*args, "--preview", "0"])
+            self.assertIn("report/clusters/C002.json", files())
+            (out / "memo.txt").write_text("남겨 둘 파일", encoding="utf-8")
+            main([*args, "--top", "1"])
+            self.assertEqual(files(), ["clusters.parquet", "memo.txt", "report/candidates.json",
+                                       "report/clusters/C001.json", "report/preview/C001.png"])
+            comments.head(2).to_parquet(data / "comments.parquet")
+            main(args)
+            self.assertEqual(files(), ["memo.txt"])
+
+    def test_찾은_군집이_없어도_평가를_끝낸다(self):
+        from src.detector import Params
+        from src.evaluation.run import ABLATIONS, run, summarize
+
+        cfg = Config(n_videos=3, n_organic_accounts=3, n_campaigns=2, n_decoys=3)  # 함정 계정 수보다 계정이 적다
+        df, example = run([1], str(FIXTURE), cfg, Params(min_comments=10_000))
+        self.assertEqual(len(df), len(ABLATIONS) + 2)
+        self.assertEqual(df["recall_any"].max(), 0)
+        self.assertEqual(example, {})
+        self.assertEqual(len(summarize(df)), len(df))
+
+    def test_예시는_full_설정의_1위이고_내부_행렬을_담지_않는다(self):
+        from src.detector import Params
+        from src.evaluation.run import example_cluster, run
+
+        cfg = Config(n_videos=20, n_organic_accounts=1500, n_campaigns=6, balanced=True)
+        weights = {"account": 0, "text": 0, "time": 1}
+        _, example = run([3], str(FIXTURE), cfg, Params(weights=weights))
+        row = example["result"].iloc[0]
+        expected = 0.4 * row["account_score"] + 0.35 * row["text_score"] + 0.25 * row["time_score"]
+        self.assertAlmostEqual(row["suspicion_score"], expected)
+        self.assertNotIn("sim", example_cluster(example))
+
+
+class BackgroundTests(unittest.TestCase):
+    """평가에 쓰는 일반 댓글과 함정이 설정대로 만들어지는지."""
+
+    def test_시간_함정_계정은_한_번씩만_나온다(self):
+        for seed in range(5):
+            data = generate(load_products(FIXTURE), Config(seed=seed, n_videos=4, n_organic_accounts=30, n_decoys=6))
+            author = data.comments.set_index("comment_id")["author_channel_id"]
+            for decoy in data.decoys:
+                if decoy["kind"] == "time":
+                    self.assertTrue(author.loc[decoy["comment_ids"]].is_unique)
+
+    def test_팬은_loyal_favorite가_1이면_한_제품만_언급한다(self):
+        cfg = Config(seed=1, n_videos=10, n_organic_accounts=50, n_decoys=0, n_campaigns=0, loyal_ratio=1, loyal_favorite=1)
+        data = generate(load_products(FIXTURE), cfg)
+        matcher = ProductMatcher(FIXTURE)
+        product = data.comments["text"].map(lambda t: matcher.primary(matcher.find(t)))
+        self.assertEqual(product.groupby(data.comments["author_channel_id"]).nunique().max(), 1)

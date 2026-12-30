@@ -125,7 +125,8 @@ def cluster_card(r: pd.Series, c: pd.DataFrame, videos: pd.DataFrame, channels: 
         allv = c[c["video_id"] == v]
         base = None
         if up is not None and len(allv):
-            base = float(((allv["published_at"] - up).dt.total_seconds() <= p.early_hours * 3600).mean())
+            delay = (allv["published_at"] - up).dt.total_seconds()
+            base = float(((delay >= 0) & (delay <= p.early_hours * 3600)).mean())
         timeline.append(
             dict(
                 video=vid_label[v],
@@ -185,6 +186,14 @@ def cluster_card(r: pd.Series, c: pd.DataFrame, videos: pd.DataFrame, channels: 
     )
 
 
+def clear_report(out: str | Path) -> None:
+    """이전 실행이 만든 파일만 지운다. 같은 폴더에 다시 쓸 때 옛 군집이 섞이지 않게 한다."""
+    out = Path(out)
+    for pattern in ("candidates.json", "clusters/C*.json", "preview/C*.png"):
+        for path in out.glob(pattern):
+            path.unlink()
+
+
 def export(
     result: pd.DataFrame,
     videos: pd.DataFrame,
@@ -198,6 +207,7 @@ def export(
     """result: detect() 결과(점수 순). top: 상위 몇 개 군집만 내보낼지 (기본 전체)."""
     p = params or Params()
     out = Path(out)
+    clear_report(out)
     (out / "clusters").mkdir(parents=True, exist_ok=True)
     res = result if top is None else result.head(top)
     c = prepare(comments, matcher)

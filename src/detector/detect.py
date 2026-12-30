@@ -45,7 +45,7 @@ class Params:
 
 def prepare(comments: pd.DataFrame, matcher: ProductMatcher) -> pd.DataFrame:
     """댓글마다 대표 제품, 가려진 문장(틀), 구조 여부를 붙인다."""
-    c = comments.copy()
+    c = comments.reset_index(drop=True)  # 군집은 행 번호로 댓글을 찾으므로 번호가 겹치면 안 된다
     found = [matcher.find(t) for t in c["text"].astype(str)]
     c["product_id"] = [matcher.primary(m) for m in found]
     c["masked"] = [mask(t, m) for t, m in zip(c["text"].astype(str), found)]
@@ -76,8 +76,13 @@ def _components(n: int, edges: np.ndarray) -> list[list[int]]:
 def build_clusters(c: pd.DataFrame, p: Params) -> list[dict]:
     """같은 제품을 언급한 댓글끼리 틀 유사도로 연결해 군집을 만든다."""
     clusters = []
-    for pid, g in c[c["product_id"].notna()].groupby("product_id"):
+    # 작성자를 모르는 댓글은 계정을 비교할 수 없어 뺀다. 군집에 들어가지 않으므로 계정·문장 신호에서도 빠진다
+    known = c[c["product_id"].notna() & c["author_channel_id"].notna()]
+    for pid, g in known.groupby("product_id"):
         if len(g) < p.min_comments:
+            continue
+        # 제품명만 적힌 댓글(틀이 "P" 한 글자)뿐이면 비교할 글자 조각이 없어 벡터를 만들 수 없다
+        if g["masked"].str.len().max() < p.ngram_range[0]:
             continue
         # lowercase=False: 자리표시자 P/C/E(대문자)가 영문 표기의 p/c/e와 섞이지 않게 한다 (normalize에서 이미 소문자로 바꿈)
         vec = TfidfVectorizer(analyzer="char", ngram_range=p.ngram_range, lowercase=False)
@@ -111,7 +116,7 @@ def account_signal(rows: pd.DataFrame, c: pd.DataFrame, pid: str, p: Params) -> 
     return dict(
         account_score=repeat / n if n else 0.0,
         account_met=repeat >= p.repeat_accounts_needed,
-        account_evidence=f"여러 영상에 반복 등장하며 이 제품만 언급한 계정 {repeat}개 / {n}개",
+        account_evidence=f"여러 영상에 반복 등장하고 제품 언급의 {p.concentration:.0%} 이상이 이 제품인 계정 {repeat}개 / {n}개",
     )
 
 
@@ -152,7 +157,8 @@ def time_signal(rows: pd.DataFrame, c: pd.DataFrame, upload: pd.Series, pid: str
         rate_video = (allv["product_id"] == pid).mean()
         t = np.sort(((g["published_at"] - up).dt.total_seconds() / 60).to_numpy())
         tall = ((allv["published_at"] - up).dt.total_seconds() / 60).to_numpy()
-        for k, start in enumerate(t):
+        # 최초 공개 영상은 업로드 전에도 댓글이 달린다. "업로드 후" 신호이므로 음수 시차는 세지 않는다
+        for start in t[t >= 0]:
             cnt = int(((t >= start) & (t < start + p.window_min)).sum())
             if cnt > best[0]:
                 best = (cnt, start)
@@ -160,8 +166,8 @@ def time_signal(rows: pd.DataFrame, c: pd.DataFrame, upload: pd.Series, pid: str
                 total = int(((tall >= start) & (tall < start + p.window_min)).sum())
                 if total and cnt / total >= p.window_lift * rate_video:
                     met = True
-        early_in.extend(t <= p.early_hours * 60)
-        early_all_share.append((tall <= p.early_hours * 60).mean())
+        early_in.extend((t >= 0) & (t <= p.early_hours * 60))
+        early_all_share.append(((tall >= 0) & (tall <= p.early_hours * 60)).mean())
     share = float(np.mean(early_in)) if early_in else 0.0
     base = float(np.mean(early_all_share)) if early_all_share else 0.0
     lift = share / base if base else 0.0
