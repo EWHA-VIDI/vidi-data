@@ -16,11 +16,14 @@ class MergeTest(unittest.TestCase):
         root = tempfile.TemporaryDirectory()
         self.addCleanup(root.cleanup)
         self.root = Path(root.name)
+
+    def write_shards(self, *, tied=False):
         for n, shard in enumerate(SHARDS):
             data = rows()
+            minute = 20 if tied else 20 + n
             for group in data.values():
                 for row in group:
-                    row["collected_at"] = utc(f"2026-11-18T03:2{n}:00Z")
+                    row["collected_at"] = utc(f"2026-11-18T03:{minute}:00Z")
             data["comments"][0]["text"] = shard
             write_collection(tables(data), self.root / shard, run_id="run_20261118T030000Z",
                              shard_id=shard, pseudonym_key_version="v1", source_kind="synthetic",
@@ -30,6 +33,7 @@ class MergeTest(unittest.TestCase):
         return merge(self.root, self.root / "merged", now=utc("2026-11-19T00:00:00Z"))
 
     def test_latest_and_overlap(self):
+        self.write_shards()
         output = self.run_merge()
         manifest = json.loads((output / "manifest.json").read_text())
         self.assertEqual(manifest["row_counts"], {"videos": 1, "comments": 2, "channels": 2})
@@ -40,7 +44,15 @@ class MergeTest(unittest.TestCase):
         with self.assertRaises(FileExistsError):
             self.run_merge()
 
+    def test_equal_timestamp_keeps_first_shard(self):
+        self.write_shards(tied=True)
+        output = self.run_merge()
+        manifest = json.loads((output / "manifest.json").read_text())
+        self.assertEqual(manifest["video_overlaps"]["video000001"]["selected"], SHARDS[0])
+        self.assertIn(SHARDS[0], pq.read_table(output / "comments.parquet")["text"].to_pylist())
+
     def test_reject_corrupt_input(self):
+        self.write_shards()
         with (self.root / SHARDS[2] / "comments.parquet").open("ab") as stream:
             stream.write(b"x")
         with self.assertRaisesRegex(ValueError, "체크섬"):
