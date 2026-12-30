@@ -267,7 +267,7 @@ class _Builder:
                         ids.append(self.add_comment(v["video_id"], rng.choice(accounts), T.decoy_text(rng, product, templates), at, nrng.poisson(3)))
             elif kind == "account":
                 product = rng.choice(pool)
-                fans = rng.sample(accounts, k=rng.randint(4, 6))
+                fans = rng.sample(accounts, k=min(len(accounts), rng.randint(4, 6)))
                 targets = rng.sample(videos, k=min(len(videos), rng.randint(5, 9)))
                 for acc in fans:
                     for v in rng.sample(targets, k=min(len(targets), rng.randint(2, 4))):
@@ -276,7 +276,7 @@ class _Builder:
             else:
                 product = rng.choice(pool)
                 for v in rng.sample(videos, k=min(len(videos), rng.randint(1, 2))):
-                    for acc in rng.sample(accounts, k=rng.randint(6, 10)):
+                    for acc in rng.sample(accounts, k=min(len(accounts), rng.randint(6, 10))):
                         at = v["published_at"] + timedelta(minutes=rng.uniform(1, 50))
                         ids.append(self.add_comment(v["video_id"], acc, T.decoy_text(rng, product, templates), at, nrng.poisson(3)))
             self.decoys.append(dict(decoy_id=f"D{i + 1:02d}", kind=kind, product_id=product.product_id, product=product.name, comment_ids=ids))

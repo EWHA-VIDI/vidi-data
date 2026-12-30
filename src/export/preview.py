@@ -91,18 +91,18 @@ def render(card: dict | str | Path, path: str | Path, hide_product: bool = True)
     # 3) 시간 타임라인
     ax = fig.add_subplot(gs[1, :2])
     tl = card["timeline"]
-    hmax = 1.0
+    hmin, hmax = 0.0, 1.0
     for i, v in enumerate(tl):
         y = len(tl) - 1 - i
         hs = [pt["hours_after_upload"] for pt in v["points"] if pt["hours_after_upload"] is not None]
-        hmax = max([hmax, *hs])
+        hmin, hmax = min([hmin, *hs]), max([hmax, *hs])
         ax.scatter(hs, [y] * len(hs), s=50, color=ACC, zorder=3)
         ax.axhline(y, color="#eee", lw=1, zorder=1)
     early = card.get("early_hours", 6)
     ax.axvspan(0, early, color="#FBEDEA", zorder=0)
     ax.text(0.1, len(tl) - 0.45, f"업로드 후 {early:g}시간", fontsize=8, color="#c0705f")
     ax.set_yticks(range(len(tl)), [v["video"] for v in tl][::-1])
-    ax.set_xlim(-0.5, max(12, hmax * 1.1))
+    ax.set_xlim(hmin - 0.5, max(12, hmax * 1.1))
     ax.set_ylim(-0.6, len(tl) - 0.3)
     ax.set_xlabel("업로드 후 경과 시간 (시간)", fontsize=9)
     for sp in ("top", "right"):

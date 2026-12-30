@@ -41,8 +41,10 @@ def main(argv: list[str] | None = None) -> None:
     summary = summarize(df)
     summary.to_csv(out / "summary.csv", index=False, encoding="utf-8-sig")
     charts(df, out)
-    (out / "example.json").write_text(json.dumps(example_cluster(example), ensure_ascii=False, indent=2, default=str),
-                                      encoding="utf-8")
+    (out / "example.json").unlink(missing_ok=True)
+    if example:
+        (out / "example.json").write_text(json.dumps(example_cluster(example), ensure_ascii=False, indent=2, default=str),
+                                          encoding="utf-8")
     print(summary.to_string(index=False))
     print(f"{time.time() - t:.0f}초 -> {out}")
 

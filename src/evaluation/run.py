@@ -44,6 +44,10 @@ def run(seeds: list[int], products_path: str, cfg: Config, params: Params | None
     for seed in seeds:
         data = generate(products, replace(cfg, seed=seed))
         base = detect(data.videos, data.comments, matcher, params)
+        if base.empty:  # 찾은 군집이 없으면 순위를 매길 것이 없다. 모두 놓친 것으로 기록한다
+            for name in (*ABLATIONS, "baseline: cluster size", "baseline: product mentions"):
+                rows.append(dict(seed=seed, setting=name, **evaluate(base, data.clusters, data.decoys)))
+            continue
         for name, w in ABLATIONS.items():
             res = score(base.drop(columns=["cluster_id", "rank", "suspicion_score", "signals_met"]), w)
             rows.append(dict(seed=seed, setting=name, **evaluate(res, data.clusters, data.decoys)))

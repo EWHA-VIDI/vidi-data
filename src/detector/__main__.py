@@ -34,23 +34,25 @@ def main(argv: list[str] | None = None) -> None:
     channels = pd.read_parquet(ch_path) if ch_path.exists() else None
     matcher = ProductMatcher(args.products)
     res = detect(videos, comments, matcher, Params())
+    from src.export import clear_report, export, render
+
+    out = Path(args.out)
+    rep = out / "report"
+    clear_report(rep)
+    (out / "clusters.parquet").unlink(missing_ok=True)
     if res.empty:
         print("의심 군집이 없습니다.")
         return
-    out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
     res.drop(columns=["sim"]).to_parquet(out / "clusters.parquet", index=False)
     cols = ["cluster_id", "product", "awareness_tier", "n_comments", "n_accounts", "n_videos", "suspicion_score", "signals_met"]
     print(res[cols].head(15).to_string(index=False))
     print(f"군집 {len(res)}개 -> {out / 'clusters.parquet'}")
 
-    from src.export import export, render
-
-    rep = out / "report"
     info = export(res, videos, comments, matcher, rep, channels=channels, top=args.top)
     if args.preview:
         (rep / "preview").mkdir(exist_ok=True)
-        for cid in res["cluster_id"].head(args.preview):
+        for cid in res["cluster_id"].head(min(args.preview, info["n_clusters"])):
             render(rep / "clusters" / f"{cid}.json", rep / "preview" / f"{cid}.png")
     print(f"조사관용 상위 {info['n_clusters']}개 -> {rep}")
 

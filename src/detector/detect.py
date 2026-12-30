@@ -45,7 +45,7 @@ class Params:
 
 def prepare(comments: pd.DataFrame, matcher: ProductMatcher) -> pd.DataFrame:
     """댓글마다 대표 제품, 가려진 문장(틀), 구조 여부를 붙인다."""
-    c = comments.copy()
+    c = comments.reset_index(drop=True)  # 군집은 행 번호로 댓글을 찾으므로 번호가 겹치면 안 된다
     found = [matcher.find(t) for t in c["text"].astype(str)]
     c["product_id"] = [matcher.primary(m) for m in found]
     c["masked"] = [mask(t, m) for t, m in zip(c["text"].astype(str), found)]
@@ -116,7 +116,7 @@ def account_signal(rows: pd.DataFrame, c: pd.DataFrame, pid: str, p: Params) -> 
     return dict(
         account_score=repeat / n if n else 0.0,
         account_met=repeat >= p.repeat_accounts_needed,
-        account_evidence=f"여러 영상에 반복 등장하며 이 제품만 언급한 계정 {repeat}개 / {n}개",
+        account_evidence=f"여러 영상에 반복 등장하고 제품 언급의 {p.concentration:.0%} 이상이 이 제품인 계정 {repeat}개 / {n}개",
     )
 
 
@@ -157,7 +157,8 @@ def time_signal(rows: pd.DataFrame, c: pd.DataFrame, upload: pd.Series, pid: str
         rate_video = (allv["product_id"] == pid).mean()
         t = np.sort(((g["published_at"] - up).dt.total_seconds() / 60).to_numpy())
         tall = ((allv["published_at"] - up).dt.total_seconds() / 60).to_numpy()
-        for k, start in enumerate(t):
+        # 최초 공개 영상은 업로드 전에도 댓글이 달린다. "업로드 후" 신호이므로 음수 시차는 세지 않는다
+        for start in t[t >= 0]:
             cnt = int(((t >= start) & (t < start + p.window_min)).sum())
             if cnt > best[0]:
                 best = (cnt, start)
@@ -165,8 +166,8 @@ def time_signal(rows: pd.DataFrame, c: pd.DataFrame, upload: pd.Series, pid: str
                 total = int(((tall >= start) & (tall < start + p.window_min)).sum())
                 if total and cnt / total >= p.window_lift * rate_video:
                     met = True
-        early_in.extend(t <= p.early_hours * 60)
-        early_all_share.append((tall <= p.early_hours * 60).mean())
+        early_in.extend((t >= 0) & (t <= p.early_hours * 60))
+        early_all_share.append(((tall >= 0) & (tall <= p.early_hours * 60)).mean())
     share = float(np.mean(early_in)) if early_in else 0.0
     base = float(np.mean(early_all_share)) if early_all_share else 0.0
     lift = share / base if base else 0.0
