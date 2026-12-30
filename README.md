@@ -52,3 +52,24 @@ Python 3.12에서 `python -m pip install -r requirements.txt` 후 `python -m src
 ## 분석 파이프라인
 
 `notebooks/analysis_pipeline.ipynb`에서 수집부터 증거 JSON 출력까지 단계별로 실행한다. 끊기면 같은 `run_id`로 다시 실행해 이어서 한다. 단계별 산출물과 재실행 규칙은 [src/pipeline/README.md](src/pipeline/README.md)에 있다. (VIDI-102)
+
+## 샤드별 후보 JSON 생성 (VIDI-58)
+
+Python 3.12에서 VIDI 단일 Google Cloud 프로젝트의 YOUTUBE_API_KEY를 환경변수로 주입한다. 세 샤드는 프로젝트 할당량을 공유한다. 검색은 하루 100회 범위에서 1과 2를 서로 다른 날에 실행한다. 한도 증액은 공식 신청 절차를 따른다. 1·2는 키워드 검색, 3은 기준선 업로드 목록을 조회한다. 공통 videos.list와 VIDI-63의 필터·중복 배정 규칙을 사용한다.
+
+```bash
+python -m src.master_list.candidates 1 --root data/run
+python -m src.master_list.candidates 2 --root data/run
+python -m src.master_list.candidates 3 --root data/run
+python -m src.master_list.candidates publish --root data/run
+```
+
+서로 다른 환경에서는 비공개 작업 폴더에 shard_01~03의 source.json을 모은 뒤 publish한다. 원본 캐시와 검색 로그는 Git에 올리지 않고 30일 갱신·삭제 대상에 포함한다. quota 중단 시 같은 명령을 재실행한다. 새 탐색에는 새 root를 쓴다.
+
+candidates/shard_01.json부터 shard_03.json까지는 채널 ID와 제목을 제외한 후보 목록이다. summary.json에서 최소 채널 수와 검수 건수를 확인한다. type_check와 exclude_hints가 있는 영상은 비공개 원본에서 확인하고 동결한 뒤 수집기에 --master로 넘긴다. 댓글 5천 건 이상은 뒤에 배치한다.
+
+검증은 pytest 설치 후 `python -m pytest -q`로 실행한다.
+
+각 source.json의 videos_fetched_at은 해당 샤드의 videos.list 첫 요청 직전 UTC 시각이다. 같은 영상은 이 시각이 가장 늦은 행 전체를 사용한다. 시각이 없으면 새 작업 폴더에서 다시 수집한다.
+
+summary.json의 summary 배열에서 기존 집계를 확인한다. collected_at_min은 모든 샤드의 조회 시각과 검색 이력 searched_at 중 가장 이른 값이며 expires_at은 30일 뒤다. 재발행해도 기한은 늘어나지 않는다.
