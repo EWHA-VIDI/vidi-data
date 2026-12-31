@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "VIDI run-manifest v1",
+  "description": "경로와 업로드 규칙은 docs/data/run-manifest-v1.md",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "kind", "runId", "topicId", "generatedAt", "expiresAt", "files"],
+  "properties": {
+    "schemaVersion": { "const": "v1" },
+    "kind": { "const": "analysis", "description": "수집 manifest(collection)와 구분한다" },
+    "runId": { "type": "string", "pattern": "^run_[0-9]{8}T[0-9]{6}Z$", "description": "실행 ID. BE는 이 값으로 이미 적재했는지 판단한다" },
+    "topicId": { "type": "integer", "minimum": 1, "description": "서비스 DB의 topic.topic_id. 파이프라인에는 주제 정보가 없어 올릴 때 정한다" },
+    "generatedAt": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$", "description": "candidates.json의 값과 같다" },
+    "expiresAt": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$", "description": "candidates.json의 값과 같다" },
+    "files": {
+      "type": "array",
+      "minItems": 2,
+      "allOf": [
+        {
+          "contains": { "properties": { "path": { "const": "analysis/schema_v1/candidates.json" } } },
+          "minContains": 1,
+          "maxContains": 1
+        },
+        {
+          "contains": { "properties": { "path": { "const": "analysis/schema_v1/rows.json" } } },
+          "minContains": 1,
+          "maxContains": 1
+        }
+      ],
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["path", "size", "sha256"],
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "runs/<run_id>/ 기준 상대 경로",
+            "pattern": "^analysis/schema_v1/(candidates|rows|evidence/C[0-9]{3,})\\.json$"
+          },
+          "size": { "type": "integer", "minimum": 1, "description": "바이트" },
+          "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$", "description": "소문자 hex" }
+        }
+      }
+    }
+  }
+}

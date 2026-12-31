@@ -36,12 +36,14 @@ s3://${VIDI_DATA_BUCKET}/runs/<run_id>/raw/schema_v1/shard_01/<파일 이름>
 s3://${VIDI_DATA_BUCKET}/runs/<run_id>/raw/schema_v1/shard_02/<파일 이름>
 s3://${VIDI_DATA_BUCKET}/runs/<run_id>/raw/schema_v1/shard_03/<파일 이름>
 s3://${VIDI_DATA_BUCKET}/runs/<run_id>/merged/schema_v1/<파일 이름>
+s3://${VIDI_DATA_BUCKET}/runs/<run_id>/analysis/schema_v1/<파일 이름>  # 분석 결과
+s3://${VIDI_DATA_BUCKET}/runs/<run_id>/run-manifest.json
 ```
 
 - 원본 접근은 수집·병합 담당 팀원에게만 허용한다. 공개 URL, 메신저 파일 첨부, Git 커밋으로 주고받지 않는다.
 - S3 Block Public Access를 유지하고 팀 IAM 권한으로 접근한다. signup-docs/의 소속 확인 서류와 섞지 않는다.
 - 파일 3개를 업로드하고 검사한 뒤 샤드 manifest.json을 마지막에 올린다. 중단된 업로드를 완료 데이터로 사용하지 않는다.
-- 샤드·병합 manifest는 `kind=collection`이다. `runs/<run_id>/manifest.json`은 분석 완료 후 백엔드 적재를 위한 별도 계약이므로 수집기가 만들지 않는다.
+- 샤드·병합 manifest는 `kind=collection`이다. `runs/<run_id>/run-manifest.json`은 분석 완료 후 백엔드 적재를 위한 별도 계약([run-manifest-v1.md](run-manifest-v1.md))이므로 수집기가 만들지 않는다.
 - 실제 버킷 생성·IAM 권한 부여·환경변수 등록은 인프라 작업이다. 이 문서는 경로 계약을 정하며 등록 완료를 뜻하지 않는다.
 
 ## 재시도·재수집·병합
