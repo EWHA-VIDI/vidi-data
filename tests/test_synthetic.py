@@ -70,7 +70,9 @@ def test_답글_표현이_규격과_같다(data):
 def test_유명_제품은_심지_않는다(data, products):
     famous = {p.product_id for p in products if p.tier == "유명"}
     assert all(c["product_id"] not in famous for c in data.clusters)
-    assert all(d["product_id"] in famous for d in data.decoys)
+    # 문장 함정은 유명 제품, 계정·시간 함정은 어떤 제품이든 된다
+    assert all(d["product_id"] in famous for d in data.decoys if d["kind"] == "text")
+    assert {d["kind"] for d in data.decoys} <= {"text", "account", "time"}
 
 
 def test_군집_댓글은_업로드_직후에_몰린다(data):

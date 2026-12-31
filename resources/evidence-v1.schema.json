@@ -1,0 +1,753 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "VIDI 증거 JSON v1",
+  "description": "필드 설명은 docs/data/evidence-v1.md",
+  "$defs": {
+    "candidates": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schemaVersion",
+        "runId",
+        "sourceKind",
+        "generatedAt",
+        "expiresAt",
+        "targetVideoCount",
+        "targetCommentCount",
+        "candidates"
+      ],
+      "properties": {
+        "schemaVersion": {
+          "const": "v1"
+        },
+        "runId": {
+          "type": "string",
+          "pattern": "^run_[0-9]{8}T[0-9]{6}Z$"
+        },
+        "sourceKind": {
+          "enum": [
+            "synthetic",
+            "youtube"
+          ]
+        },
+        "generatedAt": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$"
+        },
+        "expiresAt": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$"
+        },
+        "targetVideoCount": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "targetCommentCount": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "candidates": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "candidateKey",
+              "rank",
+              "productId",
+              "productName",
+              "suspicionScore",
+              "accountCount",
+              "commentCount",
+              "videoCount",
+              "commentIds",
+              "evidenceFile"
+            ],
+            "properties": {
+              "candidateKey": {
+                "type": "string",
+                "pattern": "^C[0-9]{3,}$"
+              },
+              "rank": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "productId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "productName": {
+                "type": "string",
+                "minLength": 1
+              },
+              "suspicionScore": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "accountCount": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "commentCount": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "videoCount": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "commentIds": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^cm_[0-9a-f]{64}$"
+                },
+                "minItems": 1,
+                "uniqueItems": true
+              },
+              "evidenceFile": {
+                "type": "string",
+                "pattern": "^evidence/C[0-9]{3,}\\.json$"
+              }
+            }
+          }
+        }
+      }
+    },
+    "evidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schemaVersion",
+        "runId",
+        "candidateKey",
+        "productId",
+        "productName",
+        "signals",
+        "graph",
+        "comments",
+        "timeline",
+        "accounts",
+        "laws"
+      ],
+      "properties": {
+        "schemaVersion": {
+          "const": "v1"
+        },
+        "runId": {
+          "type": "string",
+          "pattern": "^run_[0-9]{8}T[0-9]{6}Z$"
+        },
+        "candidateKey": {
+          "type": "string",
+          "pattern": "^C[0-9]{3,}$"
+        },
+        "productId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "productName": {
+          "type": "string",
+          "minLength": 1
+        },
+        "signals": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "account",
+            "sentence",
+            "time"
+          ],
+          "properties": {
+            "account": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "signalType",
+                "value",
+                "contribution",
+                "met",
+                "evidences"
+              ],
+              "properties": {
+                "signalType": {
+                  "const": "CROSS_VIDEO"
+                },
+                "value": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                "contribution": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                "met": {
+                  "type": "boolean"
+                },
+                "evidences": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                }
+              }
+            },
+            "sentence": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "signalType",
+                "value",
+                "contribution",
+                "met",
+                "evidences"
+              ],
+              "properties": {
+                "signalType": {
+                  "const": "TEXT_SIMILARITY"
+                },
+                "value": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                "contribution": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                "met": {
+                  "type": "boolean"
+                },
+                "evidences": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                }
+              }
+            },
+            "time": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "signalType",
+                "value",
+                "contribution",
+                "met",
+                "evidences"
+              ],
+              "properties": {
+                "signalType": {
+                  "const": "TIME_SYNC"
+                },
+                "value": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                "contribution": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                "met": {
+                  "type": "boolean"
+                },
+                "evidences": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                }
+              }
+            }
+          }
+        },
+        "graph": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "videos",
+            "edges"
+          ],
+          "properties": {
+            "videos": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "label",
+                  "videoId",
+                  "title",
+                  "accountCount"
+                ],
+                "properties": {
+                  "label": {
+                    "type": "string",
+                    "pattern": "^V[1-9][0-9]*$"
+                  },
+                  "videoId": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "title": {
+                    "type": "string"
+                  },
+                  "accountCount": {
+                    "type": "integer",
+                    "minimum": 1
+                  }
+                }
+              },
+              "minItems": 1
+            },
+            "edges": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "accountLabel",
+                  "videoLabel",
+                  "commentCount"
+                ],
+                "properties": {
+                  "accountLabel": {
+                    "type": "string",
+                    "pattern": "^계정 [A-Z]+$"
+                  },
+                  "videoLabel": {
+                    "type": "string",
+                    "pattern": "^V[1-9][0-9]*$"
+                  },
+                  "commentCount": {
+                    "type": "integer",
+                    "minimum": 1
+                  }
+                }
+              },
+              "minItems": 1
+            }
+          }
+        },
+        "comments": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "commentId",
+              "accountLabel",
+              "videoLabel",
+              "minutesAfterUpload",
+              "similarity",
+              "text",
+              "commonExpressions"
+            ],
+            "properties": {
+              "commentId": {
+                "type": "string",
+                "pattern": "^cm_[0-9a-f]{64}$"
+              },
+              "accountLabel": {
+                "type": "string",
+                "pattern": "^계정 [A-Z]+$"
+              },
+              "videoLabel": {
+                "type": "string",
+                "pattern": "^V[1-9][0-9]*$"
+              },
+              "minutesAfterUpload": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "similarity": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "minimum": 0,
+                "maximum": 1
+              },
+              "text": {
+                "type": "string"
+              },
+              "commonExpressions": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "start",
+                    "end"
+                  ],
+                  "properties": {
+                    "start": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "end": {
+                      "type": "integer",
+                      "minimum": 1
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "minItems": 1
+        },
+        "timeline": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "bucketHours",
+            "buckets",
+            "earlyWindowHours",
+            "earlyShare",
+            "baselineEarlyShare"
+          ],
+          "properties": {
+            "bucketHours": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "buckets": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "fromHour",
+                  "commentCount"
+                ],
+                "properties": {
+                  "fromHour": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "commentCount": {
+                    "type": "integer",
+                    "minimum": 1
+                  }
+                }
+              }
+            },
+            "earlyWindowHours": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "earlyShare": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 0,
+              "maximum": 1
+            },
+            "baselineEarlyShare": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 0,
+              "maximum": 1
+            }
+          }
+        },
+        "accounts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "accountLabel",
+              "accountAgeDays",
+              "commentCount",
+              "videoCount"
+            ],
+            "properties": {
+              "accountLabel": {
+                "type": "string",
+                "pattern": "^계정 [A-Z]+$"
+              },
+              "accountAgeDays": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 0
+              },
+              "commentCount": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "videoCount": {
+                "type": "integer",
+                "minimum": 1
+              }
+            }
+          },
+          "minItems": 1
+        },
+        "laws": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "matches",
+            "commonLaws"
+          ],
+          "properties": {
+            "matches": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "type",
+                  "count",
+                  "law",
+                  "expressions"
+                ],
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "count": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "law": {
+                    "$ref": "#/$defs/law"
+                  },
+                  "expressions": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "text",
+                        "commentId"
+                      ],
+                      "properties": {
+                        "text": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "commentId": {
+                          "type": "string",
+                          "pattern": "^cm_[0-9a-f]{64}$"
+                        }
+                      }
+                    },
+                    "minItems": 1,
+                    "maxItems": 5
+                  }
+                }
+              }
+            },
+            "commonLaws": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/law"
+              }
+            }
+          }
+        }
+      }
+    },
+    "rows": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schemaVersion",
+        "runId",
+        "videos",
+        "channels",
+        "comments"
+      ],
+      "properties": {
+        "schemaVersion": {
+          "const": "v1"
+        },
+        "runId": {
+          "type": "string",
+          "pattern": "^run_[0-9]{8}T[0-9]{6}Z$"
+        },
+        "videos": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "videoId",
+              "uploaderChannelId",
+              "title",
+              "publishedAt",
+              "commentCount",
+              "collectedAt"
+            ],
+            "properties": {
+              "videoId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "uploaderChannelId": {
+                "type": "string",
+                "pattern": "^ch_[0-9a-f]{64}$"
+              },
+              "title": {
+                "type": "string"
+              },
+              "publishedAt": {
+                "type": "string",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$"
+              },
+              "commentCount": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 0
+              },
+              "collectedAt": {
+                "type": "string",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$"
+              }
+            }
+          }
+        },
+        "channels": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "channelId",
+              "publishedAt",
+              "subscriberCount",
+              "collectedAt"
+            ],
+            "properties": {
+              "channelId": {
+                "type": "string",
+                "pattern": "^ch_[0-9a-f]{64}$"
+              },
+              "publishedAt": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$"
+              },
+              "subscriberCount": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 0
+              },
+              "collectedAt": {
+                "type": "string",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$"
+              }
+            }
+          }
+        },
+        "comments": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "commentId",
+              "videoId",
+              "authorChannelId",
+              "parentCommentId",
+              "text",
+              "likeCount",
+              "publishedAt",
+              "collectedAt"
+            ],
+            "properties": {
+              "commentId": {
+                "type": "string",
+                "pattern": "^cm_[0-9a-f]{64}$"
+              },
+              "videoId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "authorChannelId": {
+                "type": "string",
+                "pattern": "^ch_[0-9a-f]{64}$"
+              },
+              "parentCommentId": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "pattern": "^cm_[0-9a-f]{64}$"
+              },
+              "text": {
+                "type": "string"
+              },
+              "likeCount": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 0
+              },
+              "publishedAt": {
+                "type": "string",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$"
+              },
+              "collectedAt": {
+                "type": "string",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$"
+              }
+            }
+          }
+        }
+      }
+    },
+    "law": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "article",
+        "summary",
+        "url"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "article": {
+          "type": "string",
+          "minLength": 1
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 1
+        },
+        "url": {
+          "type": "string",
+          "pattern": "^https://"
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,56 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+language: ko-KR
+tone_instructions: '한국어로 간결하게 리뷰하고, 지적에는 근거가 되는 docs/data 문서나 README를 함께 적는다.'
+
+reviews:
+  profile: chill
+  high_level_summary: true
+  sequence_diagrams: false
+  poem: false
+  in_progress_fortune: false
+  auto_approvals:
+    enabled: false
+  auto_review:
+    enabled: true
+    drafts: false
+    base_branches:
+      - '^main$'
+  path_instructions:
+    - path: '**'
+      instructions: >-
+        공개 레포다. 실제 댓글 원문, 계정명, 채널 URL, 가명화하지 않은 채널·댓글 ID, API 키, 가명화 키,
+        실제 버킷 이름, AWS 계정 ID가 코드·문서·테스트·로그 출력에 들어가면 지적한다.
+        수집 데이터 파일(csv, xlsx, parquet, pkl, zip)이 커밋되면 지적한다.
+    - path: 'src/**/*.py'
+      instructions: >-
+        결과가 조용히 틀어지는 문제를 우선 본다. 0과 null 혼동, 시간대 없는 datetime, 조인·중복 제거로 인한 행 누락이나 증가,
+        고정하지 않은 난수 시드, 입력 순서에 따라 달라지는 결과를 확인한다. 포맷과 취향 차이는 지적하지 않는다.
+    - path: 'src/collection/**'
+      instructions: >-
+        docs/data의 collector.md, schema-v1.md, storage.md, pseudonymization.md 기준으로 리뷰한다.
+        디스크 기록 전 가명화, 스키마 일치, 호출 예산과 재시도, 중단 후 재개, 완료된 run 덮어쓰기 금지,
+        manifest를 마지막에 업로드하는 순서, expires_at 계산을 확인한다.
+    - path: 'src/{synthetic,detector,evaluation}/**'
+      instructions: >-
+        docs/data/evaluation.md 기준으로 리뷰한다. 정답 라벨이 탐지 입력으로 새지 않는지,
+        지표 계산이 문서 정의와 같은지, 시드로 결과를 재현할 수 있는지 확인한다.
+    - path: 'resources/product_dict.json'
+      instructions: >-
+        README.md의 제품 사전 기준으로 리뷰한다. 제품 ID 중복과 재사용, 정의되지 않은 awareness_tier·status 값,
+        여러 제품에 걸리는 별칭을 확인한다. 제품의 인지도나 판매 여부는 추측해서 지적하지 않는다.
+    - path: 'notebooks/**/*.ipynb'
+      instructions: >-
+        실행 결과(output)가 남아 있으면 지적한다. 키를 셀에 직접 적었는지, 위에서부터 순서대로 실행되는지 확인한다.
+        Colab에서 사람이 직접 실행하므로 자동화는 제안하지 않는다.
+    - path: 'tests/**'
+      instructions: >-
+        정상 흐름과 실패·경계 흐름을 검증하는지 본다. 실제 API·S3 호출이나 실제 댓글을 쓰지 않는지 확인한다.
+    - path: 'docs/data/**'
+      instructions: '스키마, 경로, 지표 정의가 코드 및 다른 docs/data 문서와 어긋나는지 확인한다. 문체는 지적하지 않는다.'
+
+knowledge_base:
+  code_guidelines:
+    enabled: true
+    filePatterns:
+      - files: 'README.md, docs/data/*.md'
+        applyTo: 'src/**, tests/**, notebooks/**, resources/**, docs/data/**'
