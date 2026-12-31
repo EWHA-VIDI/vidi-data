@@ -103,6 +103,32 @@ class PublishTest(unittest.TestCase):
         with mock.patch.object(s3, "put_object", side_effect=denied), self.assertRaises(ClientError):
             upload(self.run_, s3)
 
+    def test_동시_요청과_겹치면_다시_올린다(self):
+        s3, put = FakeS3(), FakeS3.put_object
+        conflict = ClientError({"Error": {"Code": "ConditionalRequestConflict"}}, "PutObject")
+        replies = iter([conflict, conflict])
+
+        def flaky(**kwargs):
+            if error := next(replies, None):
+                raise error
+            put(s3, **kwargs)
+
+        with mock.patch.object(s3, "put_object", side_effect=flaky), mock.patch("src.pipeline.publish.time.sleep") as sleep:
+            upload(self.run_, s3)
+        self.assertEqual(sleep.call_count, 2)
+        self.assertEqual(s3.order[-1], MANIFEST_KEY)
+
+    def test_계속_겹치면_세_번만_시도하고_멈춘다(self):
+        s3 = FakeS3()
+        conflict = ClientError({"Error": {"Code": "ConditionalRequestConflict"}}, "PutObject")
+        with (
+            mock.patch.object(s3, "put_object", side_effect=conflict) as put,
+            mock.patch("src.pipeline.publish.time.sleep"),
+            self.assertRaisesRegex(ClientError, "ConditionalRequestConflict"),
+        ):
+            upload(self.run_, s3)
+        self.assertEqual(put.call_count, 3)
+
     def test_보관_기한이_지난_수집_데이터는_올리지_않는다(self):
         s3 = FakeS3()
         # 합성 데이터의 기한은 이미 지났으므로 출처만 수집 데이터로 바꿔 본다

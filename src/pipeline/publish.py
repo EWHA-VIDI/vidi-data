@@ -8,6 +8,7 @@ from __future__ import annotations
 import base64
 import hashlib
 import json
+import time
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -19,7 +20,9 @@ from .run import PipelineRun, read_json
 MANIFEST_NAME = "run-manifest.json"
 RESULT_DIR = "analysis/schema_v1"
 SCHEMA_PATH = Path(__file__).resolve().parents[2] / "resources/run-manifest-v1.schema.json"
-CONFLICTS = {"PreconditionFailed", "ConditionalRequestConflict", "412", "409"}
+ALREADY_EXISTS = {"PreconditionFailed", "412"}
+CONFLICT = {"ConditionalRequestConflict", "409"}  # 동시에 들어온 요청과 겹침. 객체가 아직 없을 수 있어 다시 올려야 한다
+MAX_ATTEMPTS = 3
 
 
 def build_manifest(run: PipelineRun, topic_id: int) -> dict:
@@ -52,12 +55,17 @@ def build_manifest(run: PipelineRun, topic_id: int) -> dict:
 def _put_once(client, bucket: str, key: str, body: bytes) -> bool:
     """없을 때만 올린다. 같은 내용이 이미 있으면 False, 다른 내용이 있으면 멈춘다."""
     checksum = base64.b64encode(hashlib.sha256(body).digest()).decode()
-    try:
-        client.put_object(Bucket=bucket, Key=key, Body=body, ContentType="application/json", ChecksumSHA256=checksum, IfNoneMatch="*")
-        return True
-    except ClientError as exc:
-        if exc.response["Error"]["Code"] not in CONFLICTS:
-            raise
+    for attempt in range(1, MAX_ATTEMPTS + 1):
+        try:
+            client.put_object(Bucket=bucket, Key=key, Body=body, ContentType="application/json", ChecksumSHA256=checksum, IfNoneMatch="*")
+            return True
+        except ClientError as exc:
+            code = exc.response["Error"]["Code"]
+            if code in ALREADY_EXISTS:
+                break
+            if code not in CONFLICT or attempt == MAX_ATTEMPTS:
+                raise
+        time.sleep(attempt)
     if client.get_object(Bucket=bucket, Key=key)["Body"].read() != body:
         raise FileExistsError(f"{key}에 다른 내용이 이미 있습니다. 새 run_id로 다시 실행하세요")
     return False
