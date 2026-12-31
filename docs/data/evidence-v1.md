@@ -116,4 +116,4 @@
 3. video와 analysis_run에는 topic_id가 필수인데 파이프라인에는 주제 정보가 없다.
 4. BE는 지금 기준선 비율을 product_mention에서 세는데, rows.json에는 후보에 들지 않은 댓글이 없다. 1번처럼 저장하면 필요 없다.
 5. comment.like_count는 null을 받지 않는다. 좋아요 수를 모르면 0으로 넣을지 정한다.
-6. `manifest.json`에 넣을 파일은 `candidates.json`, `rows.json`, `evidence/*.json`이다. `_done.json`과 앞 단계 폴더는 적재에 필요 없다.
+6. `run-manifest.json`에 넣을 파일은 `candidates.json`, `rows.json`, `evidence/*.json`이다. `_done.json`과 앞 단계 폴더는 적재에 필요 없다.
