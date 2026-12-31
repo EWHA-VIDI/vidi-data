@@ -28,7 +28,7 @@ if TYPE_CHECKING:
     from .run import PipelineRun
 
 RETENTION = timedelta(days=30)  # docs/data/storage.md
-# 폴더 안에 manifest.json을 만들지 않는다. S3의 manifest.json은 BE 적재를 시작시키는 파일이다(VIDI-101).
+# 폴더 안에 run-manifest.json을 만들지 않는다. S3의 run-manifest.json은 BE 적재를 시작시키는 파일이다(VIDI-101).
 SOURCE_MANIFEST = "source_manifest.json"
 
 

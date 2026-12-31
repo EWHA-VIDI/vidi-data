@@ -93,8 +93,8 @@ class SyntheticRunTest(unittest.TestCase):
         self.assertTrue(all(c["videoId"] in videos and c["authorChannelId"] in channels for c in rows["comments"]))
         self.assertTrue(all(v["uploaderChannelId"] in channels for v in rows["videos"]))
 
-    def test_manifest_json은_만들지_않는다(self):
-        self.assertEqual(list(self.run_.dir.rglob("manifest.json")), [])
+    def test_run_manifest_json은_만들지_않는다(self):
+        self.assertEqual(list(self.run_.dir.rglob("run-manifest.json")), [])
 
 
 class ResumeTest(unittest.TestCase):
