@@ -2669,7 +2669,7 @@
     "renewal_names": [],
     "category": "cream",
     "status": "unknown",
-    "status_note": "글로우픽 두 페이지 [단종], 화해 sale=false, 올리브영 검색에 없음. 반면 한율 공식 브랜드 사이트 제품 목록에는 '어린쑥 수분진정 크림'이 있음(https://www.hanyul.com/product/%EC%96%B4%EB%A6%B0%EC%91%A5-%EC%88%98%EB%B6%84%EC%A7%84%EC%A0%95-%ED%81%AC%EB%A6%BC/93/category/25/display/1/, 품절 표시 숨김). 구매는 아모레몰로 연결되는데 아모레몰 상품 페이지는 동적이라 읽지 못함. 판매 여부 확정 못함: 공식 브랜드 사이트에는 있으나 판매처에서 확인되지 않아 unknown으로 둠. 2026-09 어린쑥 라인 리뉴얼(쑥판텐) 보도가 있어 다시 확인 필요",
+    "status_note": "글로우픽 두 페이지 [단종], 화해 sale=false, 올리브영 검색에 없음. 반면 한율 공식 브랜드 사이트 제품 목록에는 '어린쑥 수분진정 크림'이 있음(https://www.hanyul.com/product/%EC%96%B4%EB%A6%B0%EC%91%A5-%EC%88%98%EB%B6%84%EC%A7%84%EC%A0%95-%ED%81%AC%EB%A6%BC/93/category/25/display/1/, 품절 표시 숨김). 2027-01-01 연결된 아모레몰 상품은 판매 종료(https://www.amoremall.com/kr/ko/product/detail?onlineProdSn=18693&onlineProdCode=111650000167). 제품 전체의 단종인지는 확정하지 못해 unknown으로 둠. 2026-09 어린쑥 라인 리뉴얼(쑥판텐) 보도가 있어 다시 확인 필요",
     "successor_note": null,
     "awareness_tier": "중간",
     "awareness_basis": "리뷰 최대 1,175개(화해), 올리브영 어워즈 2024·2025 수상 없음",
@@ -2712,7 +2712,7 @@
     "concern_evidence": [],
     "concern_evidence_level": {},
     "concern_note": null,
-    "checked_on": "2026-11-18",
+    "checked_on": "2027-01-01",
     "added_on": "2026-11-18",
     "added_in": "v0.1",
     "notes": null
@@ -4202,7 +4202,7 @@
     "renewal_names": [],
     "category": "sun",
     "status": "active",
-    "status_note": null,
+    "status_note": "2027-01-01 화해 sale=true·obsolete=false. 글로우픽은 단종 표시, 올리브영에는 없음. 화해 기준으로 active로 두며 공식 판매처는 확인하지 못함",
     "successor_note": null,
     "awareness_tier": "중간",
     "awareness_basis": "리뷰 최대 2,152개(화해), 올리브영 어워즈 2024·2025 수상 없음",
@@ -4210,9 +4210,9 @@
     "review_max_source": "화해 https://www.hwahae.co.kr/search?q=%EB%8B%A4%EC%9E%90%EC%97%B0%20%EC%96%B4%EC%84%B1%EC%B4%88%20%EC%84%A0%ED%81%AC%EB%A6%BC",
     "reviews": {
       "glowpick": {
-        "count": null,
-        "url": null,
-        "note": "글로우픽: 웹 검색(glowpick.com 한정) 3회(\"다자연 어성초 수분 선크림 글로우픽\", \"다자연 allNATURAL 글로우픽 브랜드\", '\"다자연\" \"어성초 수분 선크림\" glowpick.com/products'), 다자연 브랜드 페이지(glowpick.com/brands/8133) 웹 페이지 직접 열기에서 상위 4개만 보였고 이 제품 없음. 올리브영: 웹 검색(oliveyoung.co.kr 한정) 2회에서 이 제품 상품 페이지 없음. 별칭: 사전에 별칭 없음. \"다자연 선크림\"은 같은 브랜드 비타 톤업 선크림에도 쓰여(https://blog.naver.com/hansol_28/224447112406) 추가 제안하지 않음."
+        "count": 87,
+        "url": "https://www.glowpick.com/products/150011",
+        "note": "2027-01-01 확인. 글로우픽에는 단종 표시가 있음. 별칭: \"다자연 선크림\"은 같은 브랜드 비타 톤업 선크림에도 쓰여(https://blog.naver.com/hansol_28/224447112406) 추가하지 않음"
       },
       "hwahae": {
         "count": 2152,
@@ -4237,7 +4237,7 @@
     "concern_evidence": [],
     "concern_evidence_level": {},
     "concern_note": null,
-    "checked_on": "2026-11-18",
+    "checked_on": "2027-01-01",
     "added_on": "2026-11-18",
     "added_in": "v0.1",
     "notes": "제품명이 구달·아누아 제품과 비슷해 제품명 자체도 브랜드 동반 시에만 인정한다. 브랜드명 '다자연'은 '다 자연스럽게'와 띄어쓰기 제거 후 겹친다"
@@ -4544,7 +4544,7 @@
     "renewal_names": [],
     "category": "serum",
     "status": "discontinued",
-    "status_note": "화해 obsolete·sale=false. 글로우픽·올리브영에는 상품 페이지가 없고 공식몰은 찾지 못함. 단종 근거는 화해 표시 하나",
+    "status_note": "화해 obsolete·sale=false, 글로우픽 단종 표시. 2027-01-01 공식몰 50ml 품절(https://hwauum.co.kr/product/갈락토미세스-데일리-부스터-세럼-50ml/33/). 제조사 단종 공지는 확인하지 못함",
     "successor_note": null,
     "awareness_tier": "저언급",
     "awareness_basis": "리뷰 최대 407개(화해), 올리브영 어워즈 2024·2025 수상 없음",
@@ -4552,9 +4552,9 @@
     "review_max_source": "화해 https://www.hwahae.co.kr/search?q=%ED%99%94%EC%9D%8C%20%EA%B0%88%EB%9D%BD%ED%86%A0%EB%AF%B8%EC%84%B8%EC%8A%A4",
     "reviews": {
       "glowpick": {
-        "count": null,
-        "url": null,
-        "note": "글로우픽: 웹 검색 3회(\"glowpick 화음 갈락토미세스 데일리 부스터 세럼\", \"화음 HWAUUM 글로우픽\", '\"갈락토미세스 데일리 부스터 세럼\" 화음 리뷰')에서 상품 페이지 없음. 올리브영: 웹 검색(oliveyoung.co.kr \"올리브영 화음 갈락토미세스 세럼\" 한정)에서 없음. 출시 연월: 네이버 뉴스 오래된순에서 관련 기사 없음. 블로그(https://blog.naver.com/hhna3131/223551344427, 2024년 게시)에 \"이번에 처음 화장품 출시\"라는 문구가 있어 2024년 출시로 보이나 월은 확인하지 못함."
+        "count": 12,
+        "url": "https://www.glowpick.com/products/173305",
+        "note": "2027-01-01 확인. 글로우픽에 단종 표시가 있음"
       },
       "hwahae": {
         "count": 407,
@@ -4590,7 +4590,7 @@
       "milia": "weak"
     },
     "concern_note": "근거 약함: 화해 영문 브랜드 요약문뿐이고 개별 리뷰 원문은 보지 못함",
-    "checked_on": "2026-11-18",
+    "checked_on": "2027-01-01",
     "added_on": "2026-11-18",
     "added_in": "v0.2",
     "notes": "정규화 후 '갈락토미세스'는 마녀공장 라인명 '갈락토미'를 포함한다. 긴 이름 우선 매칭 필요"
@@ -5030,8 +5030,8 @@
     ],
     "renewal_names": [],
     "category": "cream",
-    "status": "discontinued",
-    "status_note": "화해 sale=false, 스와니코코 공식몰 검색('펩타인', '울트라', '아이크림')에 이 제품이 없음(같은 '펩타인 바이옴' BB크림·선크림 등만 나옴). 글로우픽(146795)은 단종 표시 없음 → 공식몰 기준 단종",
+    "status": "active",
+    "status_note": "2027-01-01 스와니코코 공식몰에서 '펩타인 바이옴 아이크림'(30ml)으로 판매 중(https://swanicoco.co.kr/product/detail.html?product_no=1738)",
     "successor_note": null,
     "awareness_tier": "저언급",
     "awareness_basis": "리뷰 최대 70개(글로우픽), 올리브영 어워즈 2024·2025 수상 없음",
@@ -5077,7 +5077,7 @@
       "milia": "ok"
     },
     "concern_note": "글로우픽 리뷰 50개 중 9명이 비립종 언급, 대부분 '비립종이 안 생긴다'는 맥락",
-    "checked_on": "2026-11-18",
+    "checked_on": "2027-01-01",
     "added_on": "2026-11-18",
     "added_in": "v0.2",
     "notes": "아이크림. 별도 코드로 분리할지는 팀 결정"
@@ -5734,12 +5734,21 @@
         "evidence_quote": "메디큐브의 신제품 TXA흔적토닝세럼을 포스팅 해보려고 합니다.",
         "note": "국내 판매명. 기사 표기 https://www.sisajournal-e.com/news/articleView.html?idxno=423873 \"메디큐브는 'TXA 흔적 토닝 세럼', 'TXA 캡슐 크림' 등을 선보였으며\"",
         "source": "patch_add"
+      },
+      {
+        "text": "트라넥삼산 기미토닝 세럼",
+        "verified": true,
+        "needs_brand": true,
+        "evidence_url": "https://m.themedicube.co.kr/product/트라넥삼산-기미토닝-세럼/2189",
+        "evidence_quote": "상품명 트라넥삼산 기미토닝 세럼",
+        "note": "현재 공식몰 판매명. 성분·기능을 이은 일반적인 표현이라 브랜드 동반 시에만 인정",
+        "source": "patch_add"
       }
     ],
     "renewal_names": [],
     "category": "serum",
-    "status": "unknown",
-    "status_note": "판매 여부 확정 못함: 화해 'TXA 흔적 토닝 세럼' sale=false, 메디큐브 공식몰 검색('TXA', '흔적 토닝', '나이아신아마이드')에 세럼 단품이 없음(TXA 캡슐크림 키트만 나옴), 올리브영 모바일 검색('메디큐브 TXA')에 없음, 글로우픽 상품 페이지 없음. 단종 공지도 찾지 못해 unknown으로 둠",
+    "status": "active",
+    "status_note": "2027-01-01 메디큐브 공식몰에서 '트라넥삼산 기미토닝 세럼'으로 판매 중(https://m.themedicube.co.kr/product/트라넥삼산-기미토닝-세럼/2189). 상품 고시의 품명은 '메디큐브 트라넥사믹애씨드 나이아신아마이드 15 세럼', 30ml",
     "successor_note": null,
     "awareness_tier": "저언급",
     "awareness_basis": "리뷰 최대 23개(화해), 올리브영 어워즈 2024·2025 수상 없음",
@@ -5749,7 +5758,7 @@
       "glowpick": {
         "count": null,
         "url": null,
-        "note": "글로우픽: 웹 검색(glowpick.com 한정) 2회에서 상품 페이지 없음. 올리브영: 웹 검색(oliveyoung.co.kr 한정)에서 없음. 메디큐브 공식몰 검색(https://m.themedicube.co.kr/product/search.html?keyword=TXA)에는 캡슐크림 키트만 나와 세럼 단품 판매 여부 확인하지 못함. 출시: 네이버 뉴스 오래된순(\"메디큐브 TXA 세럼 출시\")에서 출시 기사 없음."
+        "note": "글로우픽: 웹 검색(glowpick.com 한정) 2회에서 상품 페이지 없음. 올리브영: 웹 검색(oliveyoung.co.kr 한정)에서 없음. 메디큐브 공식몰 검색(https://m.themedicube.co.kr/product/search.html?keyword=TXA)에는 캡슐크림 키트만 나옴(세럼 판매 상태는 status_note 참고). 출시: 네이버 뉴스 오래된순(\"메디큐브 TXA 세럼 출시\")에서 출시 기사 없음."
       },
       "hwahae": {
         "count": 23,
@@ -5785,7 +5794,7 @@
       "acne": "ok"
     },
     "concern_note": "화해 블로그 여드름 흔적(post-acne marks) 항목. 여드름 자체가 아니라 흔적 맥락",
-    "checked_on": "2026-11-18",
+    "checked_on": "2027-01-01",
     "added_on": "2026-11-18",
     "added_in": "v0.2",
     "notes": "사전명은 해외 판매명이다. 국내 판매명 'TXA 흔적 토닝 세럼'을 별칭으로 둔다(성분·용량·가격 일치)"
