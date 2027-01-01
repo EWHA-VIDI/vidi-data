@@ -73,3 +73,15 @@ candidates/shard_01.json부터 shard_03.json까지는 채널 ID와 제목을 제
 각 source.json의 videos_fetched_at은 해당 샤드의 videos.list 첫 요청 직전 UTC 시각이다. 같은 영상은 이 시각이 가장 늦은 행 전체를 사용한다. 시각이 없으면 새 작업 폴더에서 다시 수집한다.
 
 summary.json의 summary 배열에서 기존 집계를 확인한다. collected_at_min은 모든 샤드의 조회 시각과 검색 이력 searched_at 중 가장 이른 값이며 expires_at은 30일 뒤다. 재발행해도 기한은 늘어나지 않는다.
+
+### 세 샤드 병합
+
+같은 실행의 검수 완료본을 한 디렉터리 아래 `shard_01`, `shard_02`, `shard_03`으로 놓고 실행한다.
+
+```sh
+# 검수 완료된 세 샤드가 들어 있는 실제 실행 ID로 바꾼다.
+RUN_ID="2026-11-23-run-001"
+python -m src.collection.merge data/collected/schema_v1/"$RUN_ID" data/merged/schema_v1/"$RUN_ID"
+```
+
+작성자 채널 조회와 일시 오류 재시도는 원본 ID를 가진 수집기가 수행한다. partial인 샤드는 기존 work로 수집을 재개한 뒤 병합한다. 병합기는 각 표의 기본 키마다 최신 collected_at 행을 택한다. 동률이면 샤드 번호가 작은 행을 사용한다. 중복 영상의 선택·제외 샤드는 manifest의 video_overlaps에 기록한다. 파생본도 가장 먼저 만료되는 입력 기한 안에 처리한다.

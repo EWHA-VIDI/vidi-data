@@ -30,6 +30,8 @@ def write_collection(
     source_kind="youtube",
     failed_video_ids=(),
     disabled_video_ids=(),
+    video_overlaps=None,
+    expires_no_later_than=None,
 ):
     if not re.fullmatch(r"run_\d{8}T\d{6}Z", run_id):
         raise ValueError("run_id 형식이 올바르지 않습니다")
@@ -103,6 +105,10 @@ def write_collection(
             },
             "files": files,
         }
+        if video_overlaps is not None:
+            manifest["video_overlaps"] = video_overlaps
+        if expires_no_later_than is not None:
+            manifest["expires_at"] = _iso(min(oldest + timedelta(days=30), expires_no_later_than))
         (stage / "manifest.json").write_text(
             json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
         )
