@@ -79,6 +79,8 @@ summary.json의 summary 배열에서 기존 집계를 확인한다. collected_at
 같은 실행의 검수 완료본을 한 디렉터리 아래 `shard_01`, `shard_02`, `shard_03`으로 놓고 실행한다.
 
 ```sh
+# 검수 완료된 세 샤드가 들어 있는 실제 실행 ID로 바꾼다.
+RUN_ID="2026-11-23-run-001"
 python -m src.collection.merge data/collected/schema_v1/"$RUN_ID" data/merged/schema_v1/"$RUN_ID"
 ```
 
